@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Payment\IpaymuClient;
 use App\Services\Payment\KomerceClient;
+use Illuminate\Http\JsonResponse;
 
 /**
  * Diagnostik publik status payment gateway.
@@ -20,7 +21,7 @@ class PaymentStatusController
         private readonly KomerceClient $komerce,
     ) {}
 
-    public function __invoke(): \Illuminate\Http\JsonResponse
+    public function __invoke(): JsonResponse
     {
         $baseUrl = (string) config('ipaymu.base_url');
         $host = parse_url($baseUrl, PHP_URL_HOST) ?: '';
