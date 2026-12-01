@@ -219,6 +219,14 @@ export interface Voucher {
 
 export interface AdminSettings {
   handling_fee: number
+  store_name: string
+  store_tagline: string
+  store_email: string
+  store_phone: string
+  store_whatsapp: string
+  store_address: string
+  store_hours: string
+  store_refund_days: number
 }
 
 export interface Banner {

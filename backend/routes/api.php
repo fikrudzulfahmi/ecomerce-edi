@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\VoucherController;
+use App\Http\Controllers\StoreProfileController;
 use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
@@ -58,6 +59,9 @@ Route::prefix('v1')->group(function (): void {
 
     // Metode pembayaran online yang tersedia (Komerce VA/QRIS)
     Route::get('/payment-methods', PaymentMethodController::class);
+
+    // Profil toko untuk halaman publik (kontak, FAQ, kebijakan)
+    Route::get('/store-profile', StoreProfileController::class);
 
     // Download file digital (link tertanda tangan, kadaluarsa 24 jam)
     Route::get('/downloads/{orderItem}', DownloadController::class)

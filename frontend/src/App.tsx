@@ -20,6 +20,10 @@ import { ForgotPassword } from './pages/ForgotPassword'
 import { ResetPassword } from './pages/ResetPassword'
 import { Account } from './pages/Account'
 import { AuthCallback } from './pages/AuthCallback'
+import { Faq } from './pages/Faq'
+import { RefundPolicy } from './pages/RefundPolicy'
+import { Terms } from './pages/Terms'
+import { Contact } from './pages/Contact'
 import { Dashboard } from './pages/admin/Dashboard'
 import { AdminProducts } from './pages/admin/AdminProducts'
 import { AdminCategories } from './pages/admin/AdminCategories'
@@ -45,6 +49,10 @@ function App() {
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route path="/faq" element={<Faq />} />
+          <Route path="/kebijakan-refund" element={<RefundPolicy />} />
+          <Route path="/syarat-ketentuan" element={<Terms />} />
+          <Route path="/kontak" element={<Contact />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/cart" element={<Cart />} />
