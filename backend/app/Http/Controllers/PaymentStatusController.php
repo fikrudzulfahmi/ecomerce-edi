@@ -30,6 +30,7 @@ class PaymentStatusController
             'data' => [
                 'driver' => (string) config('payment.driver'),
                 'notify_url' => config('ipaymu.notify_url') ?: url('/api/v1/webhooks/ipaymu'),
+                'frontend_url' => (string) (config('app.frontend_url') ?: config('app.url')),
                 'ipaymu' => [
                     'enabled' => (bool) (config('payment.gateways')['ipaymu'] ?? false),
                     'configured' => $this->ipaymu->isConfigured(),

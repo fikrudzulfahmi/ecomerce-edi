@@ -31,6 +31,7 @@ class IpaymuPaymentTest extends TestCase
 
         config([
             'payment.driver' => 'ipaymu',
+            'payment.gateways' => ['ipaymu' => true, 'komerce' => false],
             'ipaymu.base_url' => 'https://sandbox.ipaymu.com/api/v2',
             'ipaymu.va' => self::VA,
             'ipaymu.api_key' => 'SANDBOX-TEST-KEY',

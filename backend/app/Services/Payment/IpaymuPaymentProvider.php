@@ -89,13 +89,24 @@ class IpaymuPaymentProvider implements PaymentProviderInterface
     private function returnUrl(Order $order): string
     {
         return (string) (config('ipaymu.return_url')
-            ?: rtrim((string) config('app.frontend_url'), '/').'/payment/'.$order->code);
+            ?: $this->spaBase().'/payment/'.$order->code);
     }
 
     private function cancelUrl(Order $order): string
     {
         return (string) (config('ipaymu.cancel_url')
-            ?: rtrim((string) config('app.frontend_url'), '/').'/orders/'.$order->code);
+            ?: $this->spaBase().'/orders/'.$order->code);
+    }
+
+    /**
+     * Basis URL SPA. iPaymu menolak returnUrl relatif, jadi bila
+     * FRONTEND_URL kosong pakai APP_URL sebagai cadangan.
+     */
+    private function spaBase(): string
+    {
+        $frontend = rtrim((string) config('app.frontend_url'), '/');
+
+        return $frontend !== '' ? $frontend : rtrim((string) config('app.url'), '/');
     }
 
     private function notifyUrl(): string
