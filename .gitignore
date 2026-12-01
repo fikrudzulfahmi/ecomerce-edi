@@ -30,3 +30,8 @@ phpunit.xml
 Thumbs.db
 .idea/
 .vscode/
+
+# deploy webhook state (hosting only)
+.hosting/state/
+.hosting/webhook.secret
+.hosting/*.secret
