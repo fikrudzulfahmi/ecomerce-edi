@@ -30,6 +30,7 @@ class OrderResource extends JsonResource
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'payment' => new PaymentResource($this->whenLoaded('payment')),
             'shipment' => new ShipmentResource($this->whenLoaded('shipment')),
+            'events' => OrderEventResource::collection($this->whenLoaded('events')),
         ];
     }
 }

@@ -11,14 +11,28 @@ use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Services\Order\OrderService;
 use App\Services\Shipping\MengantarProvider;
+use App\Services\Shipping\OrderTrackingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class OrderController
 {
+    /** Judul riwayat yang dibaca pembeli untuk tiap status. */
+    private const STATUS_TITLES = [
+        'PAID' => 'Pembayaran diterima',
+        'PROCESSING' => 'Pesanan sedang diproses',
+        'SHIPPED' => 'Pesanan dikirim',
+        'DELIVERED' => 'Pesanan sampai',
+        'CANCELLED' => 'Pesanan dibatalkan',
+        'EXPIRED' => 'Pesanan kedaluwarsa',
+        'COD_PENDING' => 'Menunggu pengiriman (COD)',
+        'COD_COMPLETED' => 'Pesanan selesai (COD)',
+    ];
+
     public function __construct(
         private readonly MengantarProvider $shipping,
         private readonly OrderService $orders,
+        private readonly OrderTrackingService $tracking,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -42,10 +56,12 @@ class OrderController
     public function show(string $code): JsonResponse
     {
         $order = Order::where('code', $code)
-            ->with(['user', 'items.product', 'payment', 'shipment'])
+            ->with(['user', 'items.product', 'payment', 'shipment', 'events'])
             ->firstOrFail();
 
-        return response()->json(['data' => new OrderResource($order)]);
+        $order->backfillTimeline();
+
+        return response()->json(['data' => new OrderResource($order->fresh(['user', 'items.product', 'payment', 'shipment', 'events']))]);
     }
 
     public function confirmPayment(string $code): JsonResponse
@@ -85,14 +101,43 @@ class OrderController
             $order->update(['status' => OrderStatus::Processing]);
         }
 
+        $order->logEvent(
+            'Pesanan dikirim',
+            "Nomor resi {$result['awb']}. Paket menunggu dijemput kurir.",
+            null,
+            ['awb' => $result['awb'], 'courier' => $order->shipment->courier],
+        );
+
         return response()->json(['data' => new OrderResource($order->load(['shipment', 'payment']))]);
     }
 
     public function changeStatus(ChangeOrderStatusRequest $request, string $code): JsonResponse
     {
         $order = Order::where('code', $code)->firstOrFail();
-        $order->update(['status' => $request->validated('status')]);
+        $status = OrderStatus::from($request->validated('status'));
+
+        if ($order->status === $status) {
+            return response()->json(['data' => new OrderResource($order->load(['shipment', 'payment']))]);
+        }
+
+        $order->update(['status' => $status]);
+        $order->logEvent(
+            self::STATUS_TITLES[$status->value] ?? 'Status pesanan diperbarui',
+            'Diperbarui oleh admin.',
+        );
 
         return response()->json(['data' => new OrderResource($order->load(['shipment', 'payment']))]);
+    }
+
+    /** Sinkronkan posisi paket manual dari dashboard admin. */
+    public function refreshTracking(string $code): JsonResponse
+    {
+        $order = Order::where('code', $code)->with(['shipment', 'events'])->firstOrFail();
+        $tracking = $this->tracking->refresh($order);
+
+        return response()->json([
+            'data' => $tracking,
+            'order' => new OrderResource($order->fresh(['shipment', 'events'])),
+        ]);
     }
 }

@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CreditCard, MapPin, Truck } from 'lucide-react'
+import { Copy, CreditCard, MapPin, Truck } from 'lucide-react'
 import {
   changeOrderStatus,
   confirmOrderPayment,
   createOrderShipment,
   fetchAdminOrder,
+  refreshAdminTracking,
 } from '../../api/admin'
 import { formatRupiah } from '../../lib/format'
 import { orderStatusLabel, orderStatusTone } from '../../lib/order-status'
@@ -13,6 +15,8 @@ import type { OrderStatus } from '../../lib/types'
 import { Button } from '../../components/ui/Button'
 import { Alert } from '../../components/ui/Alert'
 import { Skeleton } from '../../components/ui/Skeleton'
+import { OrderTimeline } from '../../components/order/OrderTimeline'
+import { TrackingPanel } from '../../components/order/TrackingPanel'
 
 const STATUS_OPTIONS: OrderStatus[] = [
   'PENDING_PAYMENT',
@@ -41,6 +45,30 @@ export function AdminOrderDetail() {
     mutationFn: (status: OrderStatus) => changeOrderStatus(code, status),
     onSuccess: invalidate,
   })
+  const track = useMutation({
+    mutationFn: () => refreshAdminTracking(code),
+    onSuccess: invalidate,
+  })
+  const [copied, setCopied] = useState(false)
+
+  const copyWaMessage = async () => {
+    if (!order) return
+    const latest = order.events?.[order.events.length - 1]
+    const lines = [
+      `Halo ${order.address.recipient}, pesanan ${order.code} di Edis Journal:`,
+      `Status: ${orderStatusLabel(order.status)}`,
+      latest ? `Update: ${latest.title}${latest.description ? ` — ${latest.description}` : ''}` : '',
+      order.shipment?.awb ? `Resi ${order.shipment.courier ?? ''}: ${order.shipment.awb}` : '',
+      `Lacak & detail: ${window.location.origin}/orders/${order.code}`,
+    ].filter(Boolean)
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'))
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setCopied(false)
+    }
+  }
 
   if (isLoading) {
     return <Skeleton className="h-64" />
@@ -97,10 +125,18 @@ export function AdminOrderDetail() {
             ))}
           </select>
         </div>
+        <Button variant="secondary" onClick={copyWaMessage}>
+          <Copy className="h-4 w-4" /> {copied ? 'Tersalin' : 'Salin pesan WhatsApp'}
+        </Button>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4">
+          <section className="rounded-lg border border-cream-darker bg-white p-5">
+            <h2 className="font-bold text-navy">Riwayat Pesanan</h2>
+            <OrderTimeline events={order.events} />
+          </section>
+
           <section className="rounded-lg border border-cream-darker bg-white p-5">
             <h2 className="font-bold text-navy">Item</h2>
             <div className="mt-3 space-y-2 text-sm">
@@ -194,6 +230,14 @@ export function AdminOrderDetail() {
               </p>
               {order.shipment.cod_amount > 0 && (
                 <p className="text-sm text-ink-muted">COD: {formatRupiah(order.shipment.cod_amount)}</p>
+              )}
+              {order.shipment.awb && (
+                <TrackingPanel
+                  tracking={track.data ?? order.shipment.tracking}
+                  onRefresh={() => track.mutate()}
+                  refreshing={track.isPending}
+                  error={track.isError ? 'Gagal mengambil data kurir. Coba lagi.' : null}
+                />
               )}
             </section>
           )}

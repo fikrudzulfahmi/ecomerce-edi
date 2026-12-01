@@ -88,9 +88,27 @@ class MengantarWebhookService
 
         if ($newStatus && $order->status !== $newStatus) {
             $order->update(['status' => $newStatus]);
+            $order->logEvent(
+                $this->eventTitle($statusCategory),
+                "Status kurir: {$statusCategory}.",
+                null,
+                ['awb' => $cnoteNo, 'status_category' => $statusCategory],
+            );
         }
 
         $shipment->update(['status' => strtolower($statusCategory)]);
+    }
+
+    private function eventTitle(string $statusCategory): string
+    {
+        return match ($statusCategory) {
+            'PICKED UP' => 'Paket dijemput kurir',
+            'ON DELIVERY' => 'Paket sedang diantar',
+            'DELIVERED' => 'Paket sudah sampai',
+            'RTS' => 'Paket dikembalikan ke penjual',
+            'CANCELED', 'CANCELLED' => 'Pengiriman dibatalkan',
+            default => 'Status pengiriman diperbarui',
+        };
     }
 
     private function mapStatus(string $statusCategory, bool $isCod): ?OrderStatus

@@ -11,8 +11,10 @@ import {
 import { checkout, fetchShippingOptions, type CheckoutInput } from './checkout'
 import {
   cancelOrder,
+  confirmOrderReceipt,
   createOrderPayment,
   fetchOrder,
+  fetchOrderTracking,
   fetchOrders,
   syncOrderPayment,
 } from './orders'
@@ -179,6 +181,29 @@ export function useSyncPayment() {
       queryClient.setQueryData(['order', code], order)
       queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
+  })
+}
+
+/** Pembeli menandai paket sudah diterima. */
+export function useConfirmReceipt() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (code: string) => confirmOrderReceipt(code),
+    onSuccess: (order, code) => {
+      queryClient.setQueryData(['order', code], order)
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+    },
+  })
+}
+
+/** Posisi paket; hanya aktif kalau sudah ada resi. */
+export function useOrderTracking(code: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['order-tracking', code],
+    queryFn: () => fetchOrderTracking(code).then((res) => res.data),
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
   })
 }
 

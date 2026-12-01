@@ -1,7 +1,14 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Download, MapPin, Star, Truck } from 'lucide-react'
-import { useCancelOrder, useOrder } from '../api/hooks'
+import { useQueryClient } from '@tanstack/react-query'
+import { Download, MapPin, PackageCheck, Star, Truck } from 'lucide-react'
+import {
+  useCancelOrder,
+  useConfirmReceipt,
+  useOrder,
+  useOrderTracking,
+} from '../api/hooks'
+import { fetchOrderTracking } from '../api/orders'
 import { getDownloadUrl } from '../api/library'
 import { createReview } from '../api/reviews'
 import { formatRupiah } from '../lib/format'
@@ -11,11 +18,31 @@ import { Container } from '../components/layout/Container'
 import { Button } from '../components/ui/Button'
 import { Alert } from '../components/ui/Alert'
 import { Skeleton } from '../components/ui/Skeleton'
+import { OrderTimeline } from '../components/order/OrderTimeline'
+import { TrackingPanel } from '../components/order/TrackingPanel'
 
 export function OrderDetail() {
   const { code = '' } = useParams()
   const { data: order, isLoading } = useOrder(code)
   const cancel = useCancelOrder()
+  const confirmReceipt = useConfirmReceipt()
+  const hasAwb = Boolean(order?.shipment?.awb)
+  const tracking = useOrderTracking(code, hasAwb)
+  const queryClient = useQueryClient()
+  const [refreshingTracking, setRefreshingTracking] = useState(false)
+
+  const refreshTracking = async () => {
+    setRefreshingTracking(true)
+    try {
+      const res = await fetchOrderTracking(code, true)
+      queryClient.setQueryData(['order-tracking', code], res.data)
+      if (res.order) queryClient.setQueryData(['order', code], res.order)
+    } catch {
+      // Biarkan panel menampilkan data lama; pesan error ditangani state tracking.
+    } finally {
+      setRefreshingTracking(false)
+    }
+  }
   const [downloading, setDownloading] = useState<number | null>(null)
   const [reviewing, setReviewing] = useState<{ id: number; name: string } | null>(null)
   const [rating, setRating] = useState(5)
@@ -55,6 +82,9 @@ export function OrderDetail() {
       : ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(order.status)
 
   const canReview = order.status === 'DELIVERED' || order.status === 'COD_COMPLETED'
+
+  const canConfirmReceipt =
+    order.status === 'SHIPPED' || (order.payment_method === 'cod' && order.status === 'COD_PENDING')
 
   const submitReview = async () => {
     if (!reviewing) return
@@ -111,6 +141,13 @@ export function OrderDetail() {
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
+          <section className="rounded-lg border border-cream-darker bg-white p-5">
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <PackageCheck className="h-5 w-5 text-navy" /> Status Pesanan
+            </h2>
+            <OrderTimeline events={order.events} />
+          </section>
+
           <section className="rounded-lg border border-cream-darker bg-white p-5">
             <h2 className="text-lg font-bold">Item Pesanan</h2>
             <div className="mt-4 space-y-3">
@@ -190,6 +227,19 @@ export function OrderDetail() {
                   COD: {formatRupiah(order.shipment.cod_amount)}
                 </p>
               )}
+
+              {order.shipment.awb && (
+                <TrackingPanel
+                  tracking={tracking.data ?? order.shipment.tracking}
+                  onRefresh={refreshTracking}
+                  refreshing={refreshingTracking || tracking.isFetching}
+                  error={
+                    tracking.isError
+                      ? extractErrorMessage(tracking.error)
+                      : null
+                  }
+                />
+              )}
             </section>
           )}
         </div>
@@ -224,6 +274,21 @@ export function OrderDetail() {
             >
               Lanjutkan Pembayaran
             </Link>
+          )}
+
+          {canConfirmReceipt && (
+            <Button
+              className="mt-4 w-full"
+              onClick={() => confirmReceipt.mutate(order.code)}
+              loading={confirmReceipt.isPending}
+            >
+              <PackageCheck className="h-4 w-4" />
+              {order.payment_method === 'cod' ? 'Sudah Diterima & Dibayar' : 'Pesanan Sudah Diterima'}
+            </Button>
+          )}
+
+          {confirmReceipt.isError && (
+            <p className="mt-2 text-sm text-red-600">{extractErrorMessage(confirmReceipt.error)}</p>
           )}
 
           {isCancellable(order.status) && (

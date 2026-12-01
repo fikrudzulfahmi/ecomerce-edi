@@ -1,5 +1,5 @@
 import api from './client'
-import type { Order } from '../lib/types'
+import type { Order, ShipmentTracking } from '../lib/types'
 
 export interface OrderListResponse {
   data: Order[]
@@ -41,4 +41,20 @@ export async function createOrderPayment(
 export async function syncOrderPayment(code: string): Promise<Order> {
   const { data } = await api.post<{ data: Order }>(`/orders/${code}/payment/sync`)
   return data.data
+}
+
+export async function confirmOrderReceipt(code: string): Promise<Order> {
+  const { data } = await api.post<{ data: Order }>(`/orders/${code}/confirm-receipt`)
+  return data.data
+}
+
+export async function fetchOrderTracking(
+  code: string,
+  refresh = false,
+): Promise<{ data: ShipmentTracking; order?: Order }> {
+  const { data } = await api.get<{ data: ShipmentTracking; order?: Order }>(
+    `/orders/${code}/tracking`,
+    { params: refresh ? { refresh: 1 } : undefined },
+  )
+  return data
 }

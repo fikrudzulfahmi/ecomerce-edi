@@ -154,13 +154,34 @@ export interface OrderPayment {
   redirect_url?: string | null
 }
 
+export interface TrackingCheckpoint {
+  at: string | null
+  description: string
+  status: string | null
+}
+
+export interface ShipmentTracking {
+  fetched_at: string
+  checkpoints: TrackingCheckpoint[]
+  summary: string | null
+}
+
+export interface OrderEvent {
+  id: number
+  status: string | null
+  title: string
+  description: string | null
+  meta: Record<string, unknown> | null
+  at: string
+}
+
 export interface OrderShipment {
   courier: string | null
   service: string | null
   awb: string | null
   status: string
   cod_amount: number
-  tracking: unknown | null
+  tracking: ShipmentTracking | null
 }
 
 export interface Order {
@@ -182,6 +203,7 @@ export interface Order {
   items: OrderItem[]
   payment: OrderPayment | null
   shipment: OrderShipment | null
+  events?: OrderEvent[]
 }
 
 export interface ShippingOption {

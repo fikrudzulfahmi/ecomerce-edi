@@ -1,5 +1,5 @@
 import api from './client'
-import type { AdminSettings, Banner, Category, ChatMessage, Conversation, Order, Product, Voucher, VoucherType } from '../lib/types'
+import type { AdminSettings, Banner, Category, ChatMessage, Conversation, Order, Product, ShipmentTracking, Voucher, VoucherType } from '../lib/types'
 
 export interface Paginated<T> {
   data: T[]
@@ -229,5 +229,12 @@ export async function createOrderShipment(code: string): Promise<Order> {
 
 export async function changeOrderStatus(code: string, status: string): Promise<Order> {
   const { data } = await api.post<{ data: Order }>(`/admin/orders/${code}/status`, { status })
+  return data.data
+}
+
+export async function refreshAdminTracking(code: string): Promise<ShipmentTracking> {
+  const { data } = await api.post<{ data: ShipmentTracking }>(
+    `/admin/orders/${code}/refresh-tracking`,
+  )
   return data.data
 }

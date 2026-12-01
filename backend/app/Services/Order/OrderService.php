@@ -132,6 +132,13 @@ class OrderService
                 $voucher->increment('used_count');
             }
 
+            $order->logEvent(
+                $method->isOnline() ? 'Pesanan dibuat' : 'Pesanan dibuat (COD)',
+                $method->isOnline()
+                    ? 'Menunggu pembayaran. Selesaikan pembayaran agar pesanan diproses.'
+                    : 'Pembayaran dilakukan saat barang diterima.',
+            );
+
             return $order->load('items.product', 'payment', 'shipment');
         });
     }
@@ -172,6 +179,7 @@ class OrderService
 
         DB::transaction(function () use ($order): void {
             $order->update(['status' => OrderStatus::Cancelled]);
+            $order->logEvent('Pesanan dibatalkan', 'Stok dan voucher dikembalikan.');
             $this->restock($order);
             $this->releaseVoucher($order);
         });
@@ -204,6 +212,13 @@ class OrderService
             $order->update([
                 'status' => $this->isDigitalOnly($order) ? OrderStatus::Delivered : OrderStatus::Paid,
             ]);
+
+            $order->logEvent(
+                'Pembayaran diterima',
+                $this->isDigitalOnly($order)
+                    ? 'Pembayaran berhasil. Produk digital siap diunduh.'
+                    : 'Pembayaran berhasil dikonfirmasi. Pesanan menunggu diproses penjual.',
+            );
         });
     }
 
@@ -216,6 +231,7 @@ class OrderService
         DB::transaction(function () use ($order): void {
             $order->payment()->update(['status' => 'failed']);
             $order->update(['status' => OrderStatus::Cancelled]);
+            $order->logEvent('Pembayaran gagal', 'Pesanan dibatalkan otomatis.');
             $this->restock($order);
             $this->releaseVoucher($order);
         });

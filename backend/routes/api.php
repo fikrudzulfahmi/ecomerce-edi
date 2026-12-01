@@ -113,6 +113,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/orders', [OrderController::class, 'index']);
         Route::get('/orders/{code}', [OrderController::class, 'show']);
         Route::post('/orders/{code}/cancel', [OrderController::class, 'cancel']);
+        Route::post('/orders/{code}/confirm-receipt', [OrderController::class, 'confirmReceipt']);
+        Route::get('/orders/{code}/tracking', [OrderController::class, 'tracking']);
         Route::post('/orders/{code}/payment', [PaymentController::class, 'store']);
         Route::post('/orders/{code}/payment/sync', [PaymentController::class, 'sync']);
 
@@ -177,5 +179,6 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/orders/{code}/confirm-payment', [AdminOrderController::class, 'confirmPayment']);
         Route::post('/orders/{code}/create-shipment', [AdminOrderController::class, 'createShipment']);
         Route::post('/orders/{code}/status', [AdminOrderController::class, 'changeStatus']);
+        Route::post('/orders/{code}/refresh-tracking', [AdminOrderController::class, 'refreshTracking']);
     });
 });

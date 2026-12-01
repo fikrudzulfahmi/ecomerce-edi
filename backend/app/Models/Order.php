@@ -69,6 +69,96 @@ class Order extends Model
         return $this->hasOne(Shipment::class);
     }
 
+    public function events(): HasMany
+    {
+        return $this->hasMany(OrderEvent::class)->orderBy('created_at');
+    }
+
+    /**
+     * Catat satu langkah riwayat pesanan. Idempoten terhadap status yang sama
+     * agar callback ganda tidak menampilkan baris dobel.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    public function logEvent(string $title, ?string $description = null, ?OrderStatus $status = null, array $meta = []): OrderEvent
+    {
+        $status ??= $this->status;
+
+        if ($status !== null) {
+            $exists = $this->events()
+                ->where('status', $status->value)
+                ->where('title', $title)
+                ->exists();
+
+            if ($exists) {
+                return $this->events()->where('status', $status->value)->where('title', $title)->latest('id')->first();
+            }
+        }
+
+        return $this->events()->create([
+            'status' => $status?->value,
+            'title' => $title,
+            'description' => $description,
+            'meta' => $meta === [] ? null : $meta,
+        ]);
+    }
+
+    /**
+     * Isi riwayat untuk pesanan lama yang dibuat sebelum fitur timeline ada.
+     * Hanya jalan saat belum ada event sama sekali, jadi tidak menimpa data asli.
+     */
+    public function backfillTimeline(): void
+    {
+        if ($this->events()->exists()) {
+            return;
+        }
+
+        $rows = [[
+            'title' => 'Pesanan dibuat',
+            'description' => 'Pesanan tercatat di sistem.',
+            'status' => OrderStatus::PendingPayment->value,
+            'at' => $this->created_at,
+        ]];
+
+        $this->loadMissing(['payment', 'shipment']);
+
+        if ($paidAt = $this->payment?->paid_at) {
+            $rows[] = [
+                'title' => 'Pembayaran diterima',
+                'description' => 'Pembayaran berhasil dikonfirmasi.',
+                'status' => OrderStatus::Paid->value,
+                'at' => $paidAt,
+            ];
+        }
+
+        if ($this->shipment?->awb) {
+            $rows[] = [
+                'title' => 'Pesanan dikirim',
+                'description' => "Nomor resi {$this->shipment->awb}.",
+                'status' => OrderStatus::Shipped->value,
+                'at' => $this->shipment->created_at,
+            ];
+        }
+
+        if (in_array($this->status, [OrderStatus::Delivered, OrderStatus::CodCompleted], true)) {
+            $rows[] = [
+                'title' => $this->status === OrderStatus::CodCompleted ? 'Pesanan selesai (COD)' : 'Pesanan diterima',
+                'description' => 'Paket sudah sampai ke pembeli.',
+                'status' => $this->status->value,
+                'at' => $this->updated_at,
+            ];
+        }
+
+        foreach ($rows as $row) {
+            $this->events()->create([
+                'status' => $row['status'],
+                'title' => $row['title'],
+                'description' => $row['description'],
+                'created_at' => $row['at'] ?? now(),
+            ]);
+        }
+    }
+
     public function isPaidForDownload(): bool
     {
         if ($this->payment_method === PaymentMethod::Cod) {
