@@ -5,6 +5,7 @@ import { useAddresses, useCart, useCheckout, useShippingOptions } from '../api/h
 import { fetchCheckoutMeta, fetchPaymentMethods, previewVoucher, type VoucherPreview } from '../api/checkout'
 import { formatRupiah } from '../lib/format'
 import { extractErrorMessage } from '../lib/errors'
+import { useStoreProfile } from '../api/store'
 import { useAuthStore } from '../store/auth'
 import type { PaymentChannelOption, PaymentGateway, PaymentMethodType } from '../lib/types'
 import { Container } from '../components/layout/Container'
@@ -17,6 +18,7 @@ export function Checkout() {
   const navigate = useNavigate()
   const { data: cart, isLoading: loadingCart } = useCart()
   const { data: addresses, isLoading: loadingAddresses } = useAddresses()
+  const { data: store } = useStoreProfile()
 
   const checkoutMutation = useCheckout()
 
@@ -110,6 +112,7 @@ export function Checkout() {
   }
 
   const notVerified = !!user && !user.email_verified_at
+  const onlineAvailable = gatewaysEnabled.ipaymu || gatewaysEnabled.komerce
   const selectedShipping =
     shippingOptions?.find((o) => `${o.courier}-${o.service}` === shipping) ?? null
   const discount = voucherPreview?.discount_amount ?? 0
@@ -117,6 +120,11 @@ export function Checkout() {
 
   const handleSubmit = async () => {
     setError(null)
+
+    if (method === 'online' && !onlineAvailable) {
+      setError('Pembayaran online belum aktif. Pilih Bayar di Tempat atau hubungi penjual.')
+      return
+    }
 
     const onlineExtras =
       method === 'online'
@@ -310,7 +318,7 @@ export function Checkout() {
               <label
                 className={`flex cursor-pointer items-center justify-between rounded-md border p-3 ${
                   method === 'online' ? 'border-navy bg-navy/5' : 'border-cream-darker'
-                }`}
+                } ${onlineAvailable ? '' : 'cursor-not-allowed opacity-60'}`}
               >
                 <span className="flex items-center gap-3 text-sm">
                   <input
@@ -318,18 +326,38 @@ export function Checkout() {
                     name="method"
                     checked={method === 'online'}
                     onChange={() => setMethod('online')}
+                    disabled={!onlineAvailable}
                     className="h-4 w-4 text-navy"
                   />
                   <span className="font-semibold">Bayar Online</span>
                   <span className="text-ink-muted">
-                    {gatewaysEnabled.komerce && gatewaysEnabled.ipaymu
-                      ? 'VA / QRIS (Komerce · iPaymu)'
-                      : gatewaysEnabled.komerce
-                        ? 'VA Bank / QRIS (Komerce)'
-                        : 'VA / QRIS / e-Wallet (iPaymu)'}
+                    {!onlineAvailable
+                      ? 'belum aktif'
+                      : gatewaysEnabled.komerce && gatewaysEnabled.ipaymu
+                        ? 'VA / QRIS (Komerce · iPaymu)'
+                        : gatewaysEnabled.komerce
+                          ? 'VA Bank / QRIS (Komerce)'
+                          : 'VA / QRIS / e-Wallet (iPaymu)'}
                   </span>
                 </span>
               </label>
+
+              {!onlineAvailable && (
+                <p className="ml-7 rounded-md bg-amber-50 p-2 text-xs text-amber-800">
+                  Pembayaran online belum aktif. Gunakan Bayar di Tempat (bila tersedia) atau hubungi{' '}
+                  {store?.whatsapp || store?.phone ? (
+                    <a
+                      href={`https://wa.me/${(store.whatsapp || store.phone).replace(/[^0-9]/g, '')}`}
+                      className="font-semibold underline"
+                    >
+                      penjual
+                    </a>
+                  ) : (
+                    'penjual'
+                  )}
+                  .
+                </p>
+              )}
 
               {method === 'online' && (
                 <div className="ml-7 space-y-3 rounded-md border border-cream-darker bg-cream-light/60 p-3">

@@ -118,7 +118,17 @@ class CheckoutController
             }
 
             if (! $this->gatewayEnabled($gateway)) {
-                $gateway = $gateway === 'ipaymu' ? 'mock' : 'ipaymu';
+                $alternate = $gateway === 'ipaymu' ? 'komerce' : 'ipaymu';
+
+                if ($this->gatewayEnabled($alternate)) {
+                    $gateway = $alternate;
+                } elseif (config('payment.driver') === 'mock') {
+                    $gateway = 'mock';
+                } else {
+                    throw new BusinessException(
+                        'Pembayaran online belum aktif. Pilih metode lain atau hubungi penjual.',
+                    );
+                }
             }
 
             $channel = $gateway === 'komerce' ? $this->resolveKomerceChannel($request->validated('payment_channel')) : null;

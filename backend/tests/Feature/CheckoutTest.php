@@ -83,6 +83,31 @@ class CheckoutTest extends TestCase
         $this->getJson('/api/v1/cart')->assertJsonPath('data.total_items', 0);
     }
 
+    public function test_online_checkout_ditolak_saat_semua_gateway_nonaktif(): void
+    {
+        $user = $this->verifiedUser();
+        Sanctum::actingAs($user);
+
+        config([
+            'payment.driver' => 'ipaymu',
+            'payment.gateways' => ['komerce' => false, 'ipaymu' => false],
+        ]);
+
+        $product = Product::factory()->create(['stock' => 5, 'price' => 20_000, 'weight_gram' => 500]);
+        $address = $this->addressFor($user);
+        $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'qty' => 1]);
+
+        $this->postJson('/api/v1/checkout', [
+            'address_id' => $address->id,
+            'payment_method' => 'online',
+            'courier' => 'JNE',
+            'service' => 'REG',
+        ])->assertStatus(422)
+            ->assertJsonPath('message', 'Pembayaran online belum aktif. Pilih metode lain atau hubungi penjual.');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
     public function test_pending_order_can_request_payment_session_again(): void
     {
         $user = $this->verifiedUser();
