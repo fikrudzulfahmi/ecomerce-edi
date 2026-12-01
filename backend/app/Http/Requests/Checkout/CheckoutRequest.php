@@ -23,6 +23,8 @@ class CheckoutRequest extends FormRequest
                 Rule::exists('addresses', 'id')->where('user_id', $this->user()->id),
             ],
             'payment_method' => ['nullable', 'in:online,cod,gdc'],
+            'payment_gateway' => ['nullable', 'in:ipaymu,komerce'],
+            'payment_channel' => ['nullable', 'string', 'max:30'],
             'courier' => ['nullable', 'string', 'max:100'],
             'service' => ['nullable', 'string', 'max:100'],
             'voucher_code' => ['nullable', 'string', 'max:50'],

@@ -9,6 +9,7 @@ use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Services\Order\OrderService;
 use App\Services\Payment\IpaymuPaymentService;
+use App\Services\Payment\KomercePaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,6 +18,7 @@ class PaymentController
     public function __construct(
         private readonly OrderService $orders,
         private readonly IpaymuPaymentService $ipaymu,
+        private readonly KomercePaymentService $komerce,
     ) {}
 
     /**
@@ -36,7 +38,8 @@ class PaymentController
     }
 
     /**
-     * Rekonsiliasi status pembayaran langsung ke iPaymu.
+     * Rekonsiliasi status pembayaran ke gateway yang dipakai order
+     * (Komerce atau iPaymu).
      */
     public function sync(Request $request, string $code): JsonResponse
     {
@@ -46,7 +49,11 @@ class PaymentController
             throw new BusinessException('Pesanan ini tidak memakai pembayaran online.');
         }
 
-        $this->ipaymu->sync($order);
+        if (($order->payment?->provider ?? 'ipaymu') === 'komerce') {
+            $this->komerce->sync($order);
+        } else {
+            $this->ipaymu->sync($order);
+        }
 
         return response()->json(['data' => new OrderResource($this->fresh($order))]);
     }

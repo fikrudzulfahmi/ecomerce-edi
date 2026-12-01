@@ -17,16 +17,31 @@ export function Payment() {
   const syncPayment = useSyncPayment()
   const autoCreated = useRef(false)
   const [syncNote, setSyncNote] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const pending = order?.status === 'PENDING_PAYMENT'
   const redirectUrl = order?.payment?.redirect_url ?? null
+  const vaNumber = order?.payment?.va_number ?? null
+  const qrString = order?.payment?.qr_string ?? null
+  const hasInstruction = Boolean(redirectUrl || vaNumber || qrString || order?.payment?.payment_id)
 
   // Order lama / sesi gagal dibuat: minta sesi pembayaran baru sekali.
   useEffect(() => {
-    if (!pending || redirectUrl || autoCreated.current) return
+    if (!pending || hasInstruction || autoCreated.current) return
     autoCreated.current = true
     createPayment.mutate(code)
-  }, [pending, redirectUrl, code, createPayment])
+  }, [pending, hasInstruction, code, createPayment])
+
+  const copyVa = async () => {
+    if (!vaNumber) return
+    try {
+      await navigator.clipboard.writeText(vaNumber.replace(/\s+/g, ''))
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setCopied(false)
+    }
+  }
 
   const expiresAt = useMemo(() => {
     if (!order?.expires_at) return null
@@ -117,6 +132,39 @@ export function Payment() {
             {channel && <p className="mt-1 text-xs text-ink-muted">{channel}</p>}
           </div>
 
+          {vaNumber && (
+            <div className="mt-4 rounded-lg border border-cream-darker p-4 text-center">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                Nomor Virtual Account
+              </p>
+              <p className="mt-1 font-mono text-2xl font-bold tracking-wider">{vaNumber}</p>
+              <button
+                type="button"
+                onClick={copyVa}
+                className="mt-2 text-xs font-semibold text-navy hover:underline"
+              >
+                {copied ? 'Tersalin' : 'Salin nomor'}
+              </button>
+              <p className="mt-2 text-xs text-ink-muted">
+                Bayar lewat m-Banking / ATM sesuai nominal tepat sampai digit terakhir.
+              </p>
+            </div>
+          )}
+
+          {qrString && !vaNumber && (
+            <div className="mt-4 rounded-lg border border-cream-darker p-4 text-center">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                Kode QRIS
+              </p>
+              <p className="mt-1 break-all rounded bg-cream-dark p-2 font-mono text-[11px]">
+                {qrString}
+              </p>
+              <p className="mt-2 text-xs text-ink-muted">
+                Buka aplikasi e-Wallet / m-Banking, pilih Scan QRIS, lalu tempel kode di atas.
+              </p>
+            </div>
+          )}
+
           {expiresAt && (
             <p className="mt-3 flex items-center justify-center gap-1 text-xs text-ink-muted">
               <Clock className="h-3.5 w-3.5" /> Selesaikan sebelum {expiresAt}
@@ -136,7 +184,7 @@ export function Payment() {
               <Button className="w-full" onClick={() => window.location.assign(redirectUrl)}>
                 <ExternalLink className="h-4 w-4" /> Lanjutkan ke Pembayaran
               </Button>
-            ) : (
+            ) : !hasInstruction ? (
               <Button
                 className="w-full"
                 onClick={() => createPayment.mutate(code)}
@@ -144,7 +192,7 @@ export function Payment() {
               >
                 <ExternalLink className="h-4 w-4" /> Buat Pembayaran
               </Button>
-            )}
+            ) : null}
 
             <Button
               variant="ghost"
@@ -169,7 +217,7 @@ export function Payment() {
           </div>
 
           <p className="mt-4 text-center text-xs text-ink-muted">
-            Pembayaran diproses oleh iPaymu (Virtual Account, QRIS, atau e-Wallet). Status
+            Pembayaran diproses oleh {order.payment_gateway === 'komerce' ? 'Komerce (Virtual Account & QRIS)' : 'iPaymu (Virtual Account, QRIS, atau e-Wallet)'}. Status
             pesanan diperbarui otomatis setelah pembayaran dikonfirmasi.
           </p>
         </div>

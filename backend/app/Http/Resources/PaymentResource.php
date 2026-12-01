@@ -22,7 +22,11 @@ class PaymentResource extends JsonResource
             'via' => $payload['via'] ?? null,
             'payment_no' => $payload['payment_no'] ?? null,
             'trx_id' => $payload['trx_id'] ?? null,
-            // URL halaman pembayaran iPaymu (null bila sesi belum dibuat).
+            // Komerce: nomor VA / payload QRIS (null untuk iPaymu).
+            'va_number' => $payload['va_number'] ?? null,
+            'qr_string' => $payload['qr_string'] ?? null,
+            'payment_id' => $payload['payment_id'] ?? null,
+            // URL halaman pembayaran gateway (null bila sesi belum dibuat).
             'redirect_url' => $payload['url'] ?? null,
         ];
     }

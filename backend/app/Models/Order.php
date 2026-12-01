@@ -28,6 +28,8 @@ class Order extends Model
         'discount_amount',
         'total',
         'payment_method',
+        'payment_gateway',
+        'payment_channel',
         'address_snapshot',
         'expires_at',
     ];

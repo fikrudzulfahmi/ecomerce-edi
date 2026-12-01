@@ -12,6 +12,7 @@ use App\Models\Address;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Order\OrderService;
+use App\Services\Payment\KomerceClient;
 use App\Services\Shipping\ShippingDestination;
 use App\Services\Shipping\ShippingProviderInterface;
 use App\Services\Voucher\VoucherService;
@@ -24,6 +25,7 @@ class CheckoutController
         private readonly OrderService $orderService,
         private readonly ShippingProviderInterface $shipping,
         private readonly VoucherService $vouchers,
+        private readonly KomerceClient $komerce,
     ) {}
 
     public function shippingOptions(Request $request): JsonResponse
@@ -102,11 +104,40 @@ class CheckoutController
             $discount = $this->vouchers->calculate($voucher, $subtotal, $shippingCost);
         }
 
-        $order = $this->orderService->createFromCart($user, $address, $method, $option, $voucher, $discount);
+        $gateway = null;
+        $channel = null;
+
+        if ($method->isOnline()) {
+            $requested = $request->validated('payment_gateway');
+            $gateway = $requested !== null && $requested !== ''
+                ? (string) $requested
+                : config('payment.driver', 'ipaymu');
+
+            if (! in_array($gateway, ['ipaymu', 'komerce', 'mock'], true)) {
+                $gateway = 'ipaymu';
+            }
+
+            if (! $this->gatewayEnabled($gateway)) {
+                $gateway = $gateway === 'ipaymu' ? 'mock' : 'ipaymu';
+            }
+
+            $channel = $gateway === 'komerce' ? $this->resolveKomerceChannel($request->validated('payment_channel')) : null;
+        }
+
+        $order = $this->orderService->createFromCart(
+            $user,
+            $address,
+            $method,
+            $option,
+            $voucher,
+            $discount,
+            $gateway,
+            $channel,
+        );
 
         if ($method->isOnline()) {
             try {
-                $this->orderService->startPayment($order);
+                $this->orderService->startPayment($order->loadMissing('payment'));
             } catch (\Throwable $e) {
                 // Order tetap dibuat; pembeli bisa membuat ulang sesi pembayaran
                 // dari halaman pembayaran.
@@ -154,6 +185,63 @@ class CheckoutController
                 ],
             ],
         ]);
+    }
+
+    /**
+     * Validasi channel Komerce terhadap daftar metode aktif di gateway.
+     */
+    private function resolveKomerceChannel(?string $requested): string
+    {
+        $requested = strtoupper(trim((string) $requested));
+
+        if ($requested === '') {
+            $requested = strtoupper((string) config('komerce.default_channel', 'QRIS'));
+        }
+
+        try {
+            $methods = $this->komerce->methods();
+        } catch (\Throwable $e) {
+            throw new BusinessException('Metode pembayaran Komerce sedang tidak tersedia. Coba lagi nanti.');
+        }
+
+        $codes = array_map(
+            static fn (array $row): string => strtoupper((string) ($row['bank_code'] ?? '')) ?: 'QRIS',
+            $methods,
+        );
+
+        if ($codes === []) {
+            throw new BusinessException('Metode pembayaran Komerce sedang tidak tersedia. Coba lagi nanti.');
+        }
+
+        if (! in_array($requested, $codes, true)) {
+            throw new BusinessException('Metode pembayaran tidak valid.');
+        }
+
+        return $requested;
+    }
+
+    /**
+     * Gateway default untuk order baru.
+     */
+    private function defaultOnlineGateway(): string
+    {
+        foreach ((array) config('payment.priority', ['komerce']) as $gateway) {
+            if ($this->gatewayEnabled($gateway)) {
+                return $gateway;
+            }
+        }
+
+        return 'mock';
+    }
+
+    /**
+     * Cek apakah gateway aktif di konfigurasi.
+     */
+    private function gatewayEnabled(string $gateway): bool
+    {
+        $gateways = (array) config('payment.gateways', []);
+
+        return $gateways[$gateway] ?? false;
     }
 
     private function destinationFor(User $user, ?int $addressId): ShippingDestination

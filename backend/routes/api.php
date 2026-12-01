@@ -21,11 +21,13 @@ use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\DownloadController;
 use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\IpaymuWebhookController;
+use App\Http\Controllers\Api\KomerceWebhookController;
 use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\MengantarWebhookController;
 use App\Http\Controllers\Api\MockPaymentController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PaymentMethodController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReviewController;
@@ -49,6 +51,13 @@ Route::prefix('v1')->group(function (): void {
     // Webhook iPaymu (publik, diverifikasi signature HMAC-SHA256)
     Route::post('/webhooks/ipaymu', IpaymuWebhookController::class)
         ->withoutMiddleware('throttle:api');
+
+    // Webhook Komerce (publik, HMAC-SHA256 raw body + header X-Callback-Api-Key)
+    Route::post('/webhooks/komerce', KomerceWebhookController::class)
+        ->withoutMiddleware('throttle:api');
+
+    // Metode pembayaran online yang tersedia (Komerce VA/QRIS)
+    Route::get('/payment-methods', PaymentMethodController::class);
 
     // Download file digital (link tertanda tangan, kadaluarsa 24 jam)
     Route::get('/downloads/{orderItem}', DownloadController::class)

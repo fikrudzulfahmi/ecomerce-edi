@@ -34,6 +34,8 @@ class OrderService
         ?ShippingOption $shipping,
         ?Voucher $voucher = null,
         int $discount = 0,
+        ?string $gateway = null,
+        ?string $channel = null,
     ): Order {
         $cart = $user->cart()->with('items.product')->first();
         $items = $cart?->items ?? collect();
@@ -52,7 +54,7 @@ class OrderService
             throw new BusinessException('Produk digital hanya bisa dibayar online.');
         }
 
-        return DB::transaction(function () use ($user, $address, $method, $shipping, $items, $hasPhysical, $voucher, $discount): Order {
+        return DB::transaction(function () use ($user, $address, $method, $shipping, $items, $hasPhysical, $voucher, $discount, $gateway, $channel): Order {
             $subtotal = 0;
             $orderItems = [];
             $stockItems = [];
@@ -101,6 +103,8 @@ class OrderService
                 'discount_amount' => $discount,
                 'total' => $total,
                 'payment_method' => $method,
+                'payment_gateway' => $method->isOnline() ? $gateway : null,
+                'payment_channel' => $method->isOnline() ? $channel : null,
                 'address_snapshot' => $address ? $this->snapshotAddress($address) : null,
                 'expires_at' => $method->isOnline() ? now()->addHours(2) : null,
             ]);

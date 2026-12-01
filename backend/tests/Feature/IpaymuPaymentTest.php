@@ -73,6 +73,10 @@ class IpaymuPaymentTest extends TestCase
                     'Url' => 'https://sandbox-payment.ipaymu.com/pay/SESSION-123',
                 ],
             ]),
+            'sandbox.collaborator.komerce.id' => Http::response([
+                'meta' => ['message' => 'success create payment', 'code' => 201, 'status' => 'success'],
+                'data' => ['payment_id' => 'KM-2026-123', 'va_number' => '1234567890'],
+            ], 201),
         ]);
 
         $user = $this->verifiedUser();

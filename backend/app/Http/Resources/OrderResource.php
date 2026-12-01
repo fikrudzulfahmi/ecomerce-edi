@@ -22,6 +22,8 @@ class OrderResource extends JsonResource
             'voucher_code' => $this->voucher_code,
             'total' => $this->total,
             'payment_method' => $this->payment_method?->value,
+            'payment_gateway' => $this->payment_gateway,
+            'payment_channel' => $this->payment_channel,
             'address' => $this->address_snapshot,
             'expires_at' => $this->expires_at?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),

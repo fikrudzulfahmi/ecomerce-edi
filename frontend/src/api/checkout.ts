@@ -1,5 +1,11 @@
 import api from './client'
-import type { Order, PaymentMethodType, ShippingOption } from '../lib/types'
+import type {
+  Order,
+  PaymentMethodType,
+  PaymentMethodsResponse,
+  PaymentGateway,
+  ShippingOption,
+} from '../lib/types'
 
 export async function fetchShippingOptions(addressId: number): Promise<ShippingOption[]> {
   const { data } = await api.post<{ data: ShippingOption[] }>('/checkout/shipping-options', {
@@ -29,9 +35,16 @@ export async function previewVoucher(code: string, shippingCost: number): Promis
 export interface CheckoutInput {
   address_id?: number
   payment_method: PaymentMethodType
+  payment_gateway?: PaymentGateway
+  payment_channel?: string
   courier?: string
   service?: string
   voucher_code?: string
+}
+
+export async function fetchPaymentMethods(): Promise<PaymentMethodsResponse> {
+  const { data } = await api.get<PaymentMethodsResponse>('/payment-methods')
+  return data
 }
 
 export async function checkout(input: CheckoutInput): Promise<Order> {

@@ -3,9 +3,9 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\Payment\GatewayPaymentProvider;
 use App\Services\Payment\IpaymuClient;
-use App\Services\Payment\IpaymuPaymentProvider;
-use App\Services\Payment\MockPaymentProvider;
+use App\Services\Payment\KomerceClient;
 use App\Services\Payment\PaymentProviderInterface;
 use App\Services\Shipping\MengantarClient;
 use App\Services\Shipping\MengantarProvider;
@@ -14,7 +14,6 @@ use App\Services\Shipping\ShippingProviderInterface;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
-use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,12 +27,15 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        $this->app->singleton(KomerceClient::class, function (): KomerceClient {
+            return new KomerceClient(
+                (string) config('komerce.base_url'),
+                (string) config('komerce.api_key'),
+            );
+        });
+
         $this->app->bind(PaymentProviderInterface::class, function (): PaymentProviderInterface {
-            return match ((string) config('payment.driver')) {
-                'ipaymu' => $this->app->make(IpaymuPaymentProvider::class),
-                'mock' => $this->app->make(MockPaymentProvider::class),
-                default => throw new RuntimeException('PAYMENT_DRIVER tidak dikenal: '.config('payment.driver')),
-            };
+            return $this->app->make(GatewayPaymentProvider::class);
         });
 
         $this->app->singleton(MengantarClient::class, function (): MengantarClient {

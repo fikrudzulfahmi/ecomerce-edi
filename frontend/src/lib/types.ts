@@ -104,6 +104,22 @@ export type OrderStatus =
 
 export type PaymentMethodType = 'online' | 'cod'
 
+export type PaymentGateway = 'ipaymu' | 'komerce'
+
+export interface PaymentChannelOption {
+  payment_type: string
+  display_name: string
+  code: string
+  logo_url: string
+  min_amount: number
+  max_amount: number
+}
+
+export interface PaymentMethodsResponse {
+  data: PaymentChannelOption[]
+  gateways: Record<PaymentGateway, { enabled: boolean; label: string }>
+}
+
 export interface OrderAddress {
   recipient: string
   phone: string
@@ -132,6 +148,9 @@ export interface OrderPayment {
   via?: string | null
   payment_no?: string | null
   trx_id?: string | null
+  va_number?: string | null
+  qr_string?: string | null
+  payment_id?: string | null
   redirect_url?: string | null
 }
 
@@ -155,6 +174,8 @@ export interface Order {
   voucher_code: string | null
   total: number
   payment_method: PaymentMethodType
+  payment_gateway?: PaymentGateway
+  payment_channel?: string
   address: OrderAddress
   expires_at: string | null
   created_at: string

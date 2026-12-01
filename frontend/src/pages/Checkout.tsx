@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Download, MapPin, Ticket, Truck, Wallet } from 'lucide-react'
 import { useAddresses, useCart, useCheckout, useShippingOptions } from '../api/hooks'
-import { fetchCheckoutMeta, previewVoucher, type VoucherPreview } from '../api/checkout'
+import { fetchCheckoutMeta, fetchPaymentMethods, previewVoucher, type VoucherPreview } from '../api/checkout'
 import { formatRupiah } from '../lib/format'
 import { extractErrorMessage } from '../lib/errors'
 import { useAuthStore } from '../store/auth'
-import type { PaymentMethodType } from '../lib/types'
+import type { PaymentChannelOption, PaymentGateway, PaymentMethodType } from '../lib/types'
 import { Container } from '../components/layout/Container'
 import { Button } from '../components/ui/Button'
 import { Alert } from '../components/ui/Alert'
@@ -29,6 +29,13 @@ export function Checkout() {
   const [voucherError, setVoucherError] = useState<string | null>(null)
   const [applyingVoucher, setApplyingVoucher] = useState(false)
   const [handlingFee, setHandlingFee] = useState(0)
+  const [gateway, setGateway] = useState<PaymentGateway>('ipaymu')
+  const [channels, setChannels] = useState<PaymentChannelOption[]>([])
+  const [channel, setChannel] = useState<string>('QRIS')
+  const [gatewaysEnabled, setGatewaysEnabled] = useState<Record<PaymentGateway, boolean>>({
+    ipaymu: true,
+    komerce: false,
+  })
 
   const hasPhysical = cart ? cart.items.some((item) => item.product.type !== 'ebook') : true
 
@@ -45,6 +52,25 @@ export function Checkout() {
   useEffect(() => {
     fetchCheckoutMeta()
       .then((m) => setHandlingFee(m.handling_fee))
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    fetchPaymentMethods()
+      .then((res) => {
+        const enabled = {
+          ipaymu: res.gateways.ipaymu?.enabled ?? true,
+          komerce: res.gateways.komerce?.enabled ?? false,
+        }
+        setGatewaysEnabled(enabled)
+        setChannels(res.data ?? [])
+
+        if (enabled.komerce) {
+          setGateway('komerce')
+          const preferred = res.data.find((c) => c.code === 'QRIS') ?? res.data[0]
+          if (preferred) setChannel(preferred.code)
+        }
+      })
       .catch(() => {})
   }, [])
 
@@ -92,6 +118,24 @@ export function Checkout() {
   const handleSubmit = async () => {
     setError(null)
 
+    const onlineExtras =
+      method === 'online'
+        ? {
+            payment_gateway: gateway,
+            payment_channel: gateway === 'komerce' ? channel : undefined,
+          }
+        : {}
+
+    if (method === 'online' && gateway === 'komerce') {
+      const selected = channels.find((c) => c.code === channel)
+      if (selected && total < selected.min_amount) {
+        setError(
+          `Minimal transaksi ${formatRupiah(selected.min_amount)} untuk ${selected.display_name}.`,
+        )
+        return
+      }
+    }
+
     try {
       if (hasPhysical) {
         if (!selectedAddress) {
@@ -106,6 +150,7 @@ export function Checkout() {
         const order = await checkoutMutation.mutateAsync({
           address_id: selectedAddress.id,
           payment_method: method,
+          ...onlineExtras,
           courier: selectedShipping.courier,
           service: selectedShipping.service,
           voucher_code: voucherCode.trim() || undefined,
@@ -118,6 +163,7 @@ export function Checkout() {
       } else {
         const order = await checkoutMutation.mutateAsync({
           payment_method: 'online',
+          ...onlineExtras,
           voucher_code: voucherCode.trim() || undefined,
         })
         if (order.payment?.redirect_url) {
@@ -275,9 +321,73 @@ export function Checkout() {
                     className="h-4 w-4 text-navy"
                   />
                   <span className="font-semibold">Bayar Online</span>
-                  <span className="text-ink-muted">VA / QRIS / e-Wallet (iPaymu)</span>
+                  <span className="text-ink-muted">
+                    {gatewaysEnabled.komerce && gatewaysEnabled.ipaymu
+                      ? 'VA / QRIS (Komerce · iPaymu)'
+                      : gatewaysEnabled.komerce
+                        ? 'VA Bank / QRIS (Komerce)'
+                        : 'VA / QRIS / e-Wallet (iPaymu)'}
+                  </span>
                 </span>
               </label>
+
+              {method === 'online' && (
+                <div className="ml-7 space-y-3 rounded-md border border-cream-darker bg-cream-light/60 p-3">
+                  <div className="space-y-2">
+                    {gatewaysEnabled.komerce && (
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input
+                          type="radio"
+                          name="gateway"
+                          checked={gateway === 'komerce'}
+                          onChange={() => setGateway('komerce')}
+                          className="h-4 w-4 text-navy"
+                        />
+                        <span className="font-semibold">Komerce</span>
+                        <span className="text-xs text-ink-muted">Virtual Account & QRIS</span>
+                      </label>
+                    )}
+                    {gatewaysEnabled.ipaymu && (
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input
+                          type="radio"
+                          name="gateway"
+                          checked={gateway === 'ipaymu'}
+                          onChange={() => setGateway('ipaymu')}
+                          className="h-4 w-4 text-navy"
+                        />
+                        <span className="font-semibold">iPaymu</span>
+                        <span className="text-xs text-ink-muted">VA / QRIS / e-Wallet</span>
+                      </label>
+                    )}
+                  </div>
+
+                  {gateway === 'komerce' && channels.length > 0 && (
+                    <div>
+                      <label className="text-xs font-semibold text-ink-muted" htmlFor="payment-channel">
+                        Pilih bank / QRIS
+                      </label>
+                      <select
+                        id="payment-channel"
+                        value={channel}
+                        onChange={(e) => setChannel(e.target.value)}
+                        className="mt-1 w-full rounded-md border border-cream-darker bg-white px-3 py-2 text-sm focus:border-navy focus:outline-none"
+                      >
+                        {channels.map((c) => (
+                          <option
+                            key={`${c.payment_type}-${c.code}`}
+                            value={c.code}
+                            disabled={total < c.min_amount}
+                          >
+                            {c.display_name}
+                            {c.min_amount > 0 ? ` · min ${formatRupiah(c.min_amount)}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
               {hasPhysical && (
                 <label
                   className={`flex cursor-pointer items-center justify-between rounded-md border p-3 ${
