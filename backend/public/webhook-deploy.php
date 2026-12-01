@@ -78,7 +78,7 @@ $log = static function (string $msg, string $level = 'INFO') use ($logFile): voi
     );
 };
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' && ($_GET['setup'] ?? '') === '') {
     respond(405, ['error' => 'method not allowed']);
 }
 
@@ -94,9 +94,34 @@ if ($appRoot === null) {
 $secretFile = $appRoot.'/.hosting/webhook.secret';
 $deployScript = $appRoot.'/.hosting/deploy.sh';
 
+// ---- setup sekali jalan: buat secret tanpa perlu terminal ----
+if (isset($_GET['setup']) && is_file($secretFile)) {
+    respond(200, ['status' => 'already-configured', 'hint' => 'Secret sudah ada. Salin isi .hosting/webhook.secret bila perlu.']);
+}
+
 if (! is_file($secretFile)) {
-    $log('secret file hilang: '.$secretFile, 'ERROR');
-    respond(500, ['error' => 'webhook not configured']);
+    $setupKeyFile = $appRoot.'/.hosting/setup.key';
+    $requested = (string) ($_GET['setup'] ?? '');
+    $expected = is_file($setupKeyFile) ? trim((string) file_get_contents($setupKeyFile)) : '';
+
+    if ($requested !== '' && $expected !== '' && hash_equals($expected, $requested)) {
+        $fresh = bin2hex(random_bytes(32));
+        @file_put_contents($secretFile, $fresh);
+        @chmod($secretFile, 0600);
+        $log('secret webhook dibuat lewat setup');
+
+        respond(200, [
+            'status' => 'secret-created',
+            'secret' => $fresh,
+            'next' => 'Tempel nilai secret ini ke GitHub > Settings > Webhooks > Secret, lalu simpan.',
+        ]);
+    }
+
+    $log('secret belum ada, setup belum dijalankan', 'ERROR');
+    respond(500, [
+        'error' => 'webhook not configured',
+        'hint' => 'Buka /webhook-deploy.php?setup=<isi .hosting/setup.key> sekali untuk membuat secret.',
+    ]);
 }
 
 $secret = trim((string) file_get_contents($secretFile));
