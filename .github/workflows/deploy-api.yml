@@ -93,6 +93,9 @@ jobs:
             fase "view:cache" php artisan view:cache
             php artisan storage:link 2>/dev/null || true
 
+            # Diagnostik koneksi Mengantar (hasil ditulis ke public/shipping-check.json).
+            php artisan shipping:check --write || echo "::warning title=MENGANTAR::koneksi gagal, lihat https://api-store.edisjournal.my.id/shipping-check.json"
+
             # Diagnostik login Google — apakah .env & config punya GOOGLE_*?
             if grep -qE '^GOOGLE_CLIENT_ID=.+' .env 2>/dev/null; then
               CL=$(php artisan tinker --execute="echo strlen((string) config('services.google.client_id'));" 2>/dev/null | tail -1 | tr -d '[:space:]')
