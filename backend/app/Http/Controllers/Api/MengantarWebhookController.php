@@ -20,11 +20,26 @@ class MengantarWebhookController
                 $request->getContent(),
                 (string) $request->header('x-signature', ''),
                 (string) $request->header('x-timestamp', ''),
+                $this->secretFor($request),
             );
         } catch (WebhookRejectedException $e) {
             return response()->json(['message' => $e->getMessage()], 401);
         }
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Route sandbox memakai secret sandbox; route produksi memakai secret produksi.
+     */
+    private function secretFor(Request $request): string
+    {
+        $environment = (string) $request->route('mengantar_environment', 'production');
+
+        $key = $environment === 'sandbox'
+            ? 'mengantar.sandbox_webhook_secret'
+            : 'mengantar.webhook_secret';
+
+        return (string) config($key, '');
     }
 }

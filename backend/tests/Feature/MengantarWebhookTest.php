@@ -121,4 +121,30 @@ class MengantarWebhookTest extends TestCase
         // hanya satu yang benar-benar diproses
         $this->assertSame(1, WebhookLog::where('provider', 'mengantar')->whereNotNull('processed_at')->count());
     }
+
+    public function test_sandbox_route_memakai_secret_terpisah(): void
+    {
+        config()->set('mengantar.sandbox_webhook_secret', 'sandboxsecret');
+
+        $shipment = $this->shipmentFor(OrderStatus::Shipped);
+        $order = $shipment->order;
+        $timestamp = (string) round(microtime(true) * 1000);
+
+        $this->postJson('/api/v1/webhooks/mengantar-sandbox', json_decode(self::BODY, true), [
+            'x-timestamp' => $timestamp,
+            'x-signature' => hash_hmac('sha256', $timestamp.'.'.self::BODY, 'sandboxsecret'),
+        ])->assertOk();
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'DELIVERED']);
+    }
+
+    public function test_sandbox_route_menolak_secret_produksi(): void
+    {
+        config()->set('mengantar.sandbox_webhook_secret', 'sandboxsecret');
+
+        $this->shipmentFor(OrderStatus::Shipped);
+
+        $this->postJson('/api/v1/webhooks/mengantar-sandbox', json_decode(self::BODY, true), $this->headers(self::BODY))
+            ->assertUnauthorized();
+    }
 }

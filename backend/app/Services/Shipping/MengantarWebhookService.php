@@ -13,9 +13,9 @@ class MengantarWebhookService
 {
     private const MAX_AGE_MS = 300_000; // 5 menit
 
-    public function handle(string $rawBody, string $signature, string $timestamp): void
+    public function handle(string $rawBody, string $signature, string $timestamp, ?string $secret = null): void
     {
-        $secret = (string) config('mengantar.webhook_secret', '');
+        $secret ??= (string) config('mengantar.webhook_secret', '');
 
         if (! $this->verify($rawBody, $signature, $timestamp, $secret)) {
             throw new WebhookRejectedException('Signature tidak valid.');

@@ -238,3 +238,20 @@ export async function refreshAdminTracking(code: string): Promise<ShipmentTracki
   )
   return data.data
 }
+
+/** Mode Mengantar aktif di server: 'production' atau 'sandbox'. */
+export async function fetchShippingMode(): Promise<string> {
+  const { data } = await api.get<{ data: { shipping?: { mode?: string } } }>('/payment-status')
+  return data.data?.shipping?.mode ?? 'production'
+}
+
+export async function simulateAdminOrderStatus(
+  code: string,
+  status: 'ON DELIVERY' | 'DELIVERED' | 'RTS',
+): Promise<{ status: string; tracking: string }> {
+  const { data } = await api.post<{ data: { status: string; tracking: string } }>(
+    `/admin/orders/${code}/simulate-status`,
+    { status },
+  )
+  return data.data
+}

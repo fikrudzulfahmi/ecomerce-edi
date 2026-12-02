@@ -42,9 +42,10 @@ class PaymentStatusController
                 ],
                 'shipping' => [
                     'provider' => 'mengantar',
+                    'mode' => (string) config('mengantar.mode', 'production'),
                     'configured' => filled(config('mengantar.api_key')),
                     'base_url' => (string) config('mengantar.base_url'),
-                    'webhook_url' => url('/api/v1/webhooks/mengantar'),
+                    'webhook_url' => url('/'.ltrim((string) config('mengantar.webhook_path'), '/')),
                     'webhook_configured' => filled(config('mengantar.webhook_secret')),
                     'courier_count' => count((array) config('mengantar.couriers', [])),
                 ],

@@ -10,10 +10,12 @@ use App\Http\Requests\Admin\ChangeOrderStatusRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Services\Order\OrderService;
+use App\Services\Shipping\MengantarClient;
 use App\Services\Shipping\MengantarProvider;
 use App\Services\Shipping\OrderTrackingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class OrderController
 {
@@ -53,6 +55,48 @@ class OrderController
         ]);
     }
 
+    public function simulateStatus(Request $request, string $code): JsonResponse
+    {
+        if (! config('mengantar.sandbox')) {
+            throw new BusinessException('Simulasi status hanya tersedia pada mode sandbox Mengantar.');
+        }
+
+        $data = $request->validate([
+            'status' => ['required', 'string', Rule::in(['ON DELIVERY', 'DELIVERED', 'RTS'])],
+        ]);
+
+        $order = Order::where('code', $code)->with('shipment')->firstOrFail();
+        $shipment = $order->shipment;
+
+        if (! $shipment?->awb) {
+            throw new BusinessException('Resi belum dibuat untuk pesanan ini.');
+        }
+
+        $client = app(MengantarClient::class);
+        $remote = $client->getOrderByTracking((string) $shipment->awb);
+        $remoteId = (string) ($remote['ORDER_ID'] ?? $remote['_id'] ?? '');
+
+        if ($remoteId === '') {
+            throw new BusinessException('Order sandbox tidak ditemukan di Mengantar untuk resi '.$shipment->awb.'.');
+        }
+
+        $result = $client->simulateStatus($remoteId, $data['status'], $shipment->courier);
+
+        try {
+            $this->tracking->refresh($order->fresh('shipment'));
+        } catch (BusinessException) {
+            // Webhook sandbox tetap akan mengirim update walau refresh gagal.
+        }
+
+        return response()->json([
+            'data' => [
+                'status' => $result['status'] ?? $data['status'],
+                'tracking' => $result['trackingNumber'] ?? $shipment->awb,
+            ],
+            'message' => 'Status sandbox disimulasikan.',
+        ]);
+    }
+
     public function show(string $code): JsonResponse
     {
         $order = Order::where('code', $code)
@@ -61,7 +105,12 @@ class OrderController
 
         $order->backfillTimeline();
 
-        return response()->json(['data' => new OrderResource($order->fresh(['user', 'items.product', 'payment', 'shipment', 'events']))]);
+        return response()->json([
+            'data' => new OrderResource($order->fresh(['user', 'items.product', 'payment', 'shipment', 'events'])),
+            'meta' => [
+                'shipping_mode' => (string) config('mengantar.mode', 'production'),
+            ],
+        ]);
     }
 
     public function confirmPayment(string $code): JsonResponse

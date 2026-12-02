@@ -11,8 +11,6 @@ use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\VoucherController;
-use App\Http\Controllers\StoreProfileController;
-use App\Http\Controllers\PaymentStatusController;
 use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
@@ -34,6 +32,8 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SocialAuthController;
+use App\Http\Controllers\PaymentStatusController;
+use App\Http\Controllers\StoreProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -48,6 +48,11 @@ Route::prefix('v1')->group(function (): void {
 
     // Webhook Mengantar (publik, diverifikasi HMAC)
     Route::post('/webhooks/mengantar', MengantarWebhookController::class)
+        ->withoutMiddleware('throttle:api');
+
+    // Webhook Mengantar sandbox — secret & URL terpisah dari produksi.
+    Route::post('/webhooks/mengantar-sandbox', MengantarWebhookController::class)
+        ->defaults('mengantar_environment', 'sandbox')
         ->withoutMiddleware('throttle:api');
 
     // Webhook iPaymu (publik, diverifikasi signature HMAC-SHA256)
@@ -180,5 +185,6 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/orders/{code}/create-shipment', [AdminOrderController::class, 'createShipment']);
         Route::post('/orders/{code}/status', [AdminOrderController::class, 'changeStatus']);
         Route::post('/orders/{code}/refresh-tracking', [AdminOrderController::class, 'refreshTracking']);
+        Route::post('/orders/{code}/simulate-status', [AdminOrderController::class, 'simulateStatus']);
     });
 });

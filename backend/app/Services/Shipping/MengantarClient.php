@@ -79,6 +79,39 @@ class MengantarClient
         return $data[0] ?? [];
     }
 
+    /**
+     * Simpan alamat pickup baru (dipakai otomatis pada mode sandbox yang
+     * belum punya alamat tersimpan).
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function createAddress(array $payload): array
+    {
+        $data = $this->post('address', $payload)['data'] ?? [];
+
+        $this->addressesCache = null;
+
+        return is_array($data) && isset($data[0]) ? $data[0] : $data;
+    }
+
+    /**
+     * Ubah status order sandbox tanpa menunggu scan kurir.
+     * Endpoint ini hanya ada di sandbox; production menjawab 404.
+     *
+     * @return array<string, mixed>
+     */
+    public function simulateStatus(string $orderId, string $status, ?string $courier = null): array
+    {
+        $payload = ['orderId' => $orderId, 'statusCategory' => $status];
+
+        if ($courier) {
+            $payload['courier'] = $courier;
+        }
+
+        return $this->post('order/simulation', $payload)['data'] ?? [];
+    }
+
     private function get(string $path, array $query = []): array
     {
         $response = Http::baseUrl($this->baseUrl)

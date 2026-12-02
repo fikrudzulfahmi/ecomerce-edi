@@ -7,7 +7,9 @@ import {
   confirmOrderPayment,
   createOrderShipment,
   fetchAdminOrder,
+  fetchShippingMode,
   refreshAdminTracking,
+  simulateAdminOrderStatus,
 } from '../../api/admin'
 import { formatRupiah } from '../../lib/format'
 import { extractErrorMessage } from '../../lib/errors'
@@ -49,6 +51,15 @@ export function AdminOrderDetail() {
   const track = useMutation({
     mutationFn: () => refreshAdminTracking(code),
     onSuccess: invalidate,
+  })
+  const simulate = useMutation({
+    mutationFn: (status: 'ON DELIVERY' | 'DELIVERED' | 'RTS') => simulateAdminOrderStatus(code, status),
+    onSuccess: invalidate,
+  })
+  const { data: shippingMode } = useQuery({
+    queryKey: ['shipping-mode'],
+    queryFn: fetchShippingMode,
+    staleTime: 5 * 60 * 1000,
   })
   const [copied, setCopied] = useState(false)
 
@@ -96,7 +107,7 @@ export function AdminOrderDetail() {
         <div className="mt-4">
           <Alert variant="error">
             {extractErrorMessage(
-              ship.error ?? statusChange.error ?? confirm.error,
+              ship.error ?? statusChange.error ?? confirm.error ?? simulate.error,
             )}
           </Alert>
         </div>
@@ -112,6 +123,21 @@ export function AdminOrderDetail() {
           <Button onClick={() => ship.mutate()} loading={ship.isPending}>
             <Truck className="h-4 w-4" /> Buat Resi (Mengantar)
           </Button>
+        )}
+        {shippingMode === 'sandbox' && order.shipment?.awb && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-ink-muted">Simulasi kurir (sandbox):</span>
+            {(['ON DELIVERY', 'DELIVERED', 'RTS'] as const).map((s) => (
+              <Button
+                key={s}
+                variant="secondary"
+                onClick={() => simulate.mutate(s)}
+                loading={simulate.isPending && simulate.variables === s}
+              >
+                {s}
+              </Button>
+            ))}
+          </div>
         )}
         <div className="flex items-center gap-2">
           <span className="text-sm text-ink-muted">Ubah status:</span>

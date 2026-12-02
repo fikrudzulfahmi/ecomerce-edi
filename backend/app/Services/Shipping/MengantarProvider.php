@@ -6,6 +6,7 @@ namespace App\Services\Shipping;
 
 use App\Exceptions\BusinessException;
 use App\Models\Order;
+use App\Models\Setting;
 use Illuminate\Support\Carbon;
 
 class MengantarProvider implements ShippingProviderInterface
@@ -342,11 +343,49 @@ class MengantarProvider implements ShippingProviderInterface
         }
 
         $address = $this->client->getAddresses()[0] ?? null;
+
+        if (! $address && config('mengantar.sandbox')) {
+            $address = $this->createSandboxPickupAddress();
+        }
+
         if (! $address) {
             throw new BusinessException('Alamat pickup belum diatur di Mengantar.');
         }
 
         return (string) ($address['_id'] ?? '');
+    }
+
+    /**
+     * Akun sandbox baru tidak punya alamat pickup. Buat otomatis dari
+     * profil toko supaya uji coba bisa langsung jalan.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function createSandboxPickupAddress(): ?array
+    {
+        $street = trim((string) Setting::get('store_address', ''));
+        $name = trim((string) Setting::get('store_name', 'Toko'));
+        $phone = trim((string) Setting::get('store_phone', ''));
+        $keyword = $street !== '' ? $street : $name;
+
+        if ($keyword === '') {
+            return null;
+        }
+
+        $matches = $this->client->searchAddress($keyword);
+        $area = $matches[0] ?? null;
+
+        if (! $area) {
+            return null;
+        }
+
+        return $this->client->createAddress([
+            'PICKUP_NAME' => $name !== '' ? $name : 'Gudang',
+            'PICKUP_PIC' => $name !== '' ? $name : 'Admin',
+            'PICKUP_PIC_PHONE' => $phone !== '' ? $phone : '081200000000',
+            'PICKUP_ADDRESS' => $street !== '' ? $street : (string) ($area['full_autofill'] ?? $name),
+            'PICKUP_AUTOFILL' => (string) ($area['_id'] ?? ''),
+        ]);
     }
 
     private function pickupTimeId(): string
