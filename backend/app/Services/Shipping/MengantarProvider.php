@@ -217,11 +217,60 @@ class MengantarProvider implements ShippingProviderInterface
         }
 
         $time = $this->client->getTimes()[0] ?? null;
+
+        if (! $time) {
+            $time = $this->schedulePickupTime();
+        }
+
         if (! $time) {
             throw new BusinessException('Jadwal pickup belum diatur di Mengantar.');
         }
 
-        return (string) ($time['_id'] ?? '');
+        return (string) ($time['_id'] ?? $time['time_id'] ?? '');
+    }
+
+    /**
+     * Mengantar tidak menyediakan jadwal pickup default: /time kosong sampai
+     * kita sendiri mendaftarkannya. Buat slot berikutnya (minimal 90 menit
+     * dari sekarang, jam kerja 09:00–18:00) supaya pembuatan resi tidak gagal.
+     */
+    private function schedulePickupTime(): ?array
+    {
+        $slot = $this->nextPickupSlot();
+
+        $created = $this->client->createTime(
+            $this->pickupAddressId(),
+            $slot['date'],
+            $slot['time'],
+        );
+
+        if ($created === []) {
+            return null;
+        }
+
+        // Respons bisa berupa objek slot tunggal atau daftar slot.
+        return isset($created['_id']) || isset($created['time_id'])
+            ? $created
+            : ($created[0] ?? null);
+    }
+
+    /**
+     * @return array{date: string, time: string}
+     */
+    private function nextPickupSlot(): array
+    {
+        $candidate = now()->addMinutes(120);
+
+        if ((int) $candidate->format('H') >= 18) {
+            $candidate = now()->addDay()->setTime(9, 0);
+        }
+
+        $hour = max(9, (int) $candidate->format('H'));
+
+        return [
+            'date' => $candidate->format('m-d-Y'),
+            'time' => sprintf('%d:00', $hour),
+        ];
     }
 
     private function couriers(): array

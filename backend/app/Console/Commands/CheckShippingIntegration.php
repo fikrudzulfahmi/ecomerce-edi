@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\Shipping\MengantarClient;
+use App\Services\Shipping\MengantarProvider;
 use Illuminate\Console\Command;
 
 /**
@@ -35,9 +36,23 @@ class CheckShippingIntegration extends Command
             $result += ['ok' => false, 'error' => 'MENGANTAR_API_KEY kosong.'];
         } else {
             try {
-                $result['addresses'] = count($client->getAddresses());
+                $addresses = $client->getAddresses();
+                $result['addresses'] = count($addresses);
                 $result['pickup_times'] = count($client->getTimes());
                 $result['ok'] = true;
+
+                // Resi butuh time_id; kalau belum ada slot, uji pembuatannya.
+                if ($result['pickup_times'] === 0) {
+                    try {
+                        $provider = app(MengantarProvider::class);
+                        $method = new \ReflectionMethod($provider, 'pickupTimeId');
+                        $method->setAccessible(true);
+                        $result['pickup_time_created'] = $method->invoke($provider) !== '';
+                    } catch (\Throwable $e) {
+                        $result['pickup_time_created'] = false;
+                        $result['pickup_time_error'] = str_replace($key, '<KEY>', $e->getMessage());
+                    }
+                }
             } catch (\Throwable $e) {
                 $result['ok'] = false;
                 $result['error'] = str_replace($key, '<KEY>', $e->getMessage());

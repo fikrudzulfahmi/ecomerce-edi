@@ -54,6 +54,19 @@ class MengantarClient
         return $this->post('order', $payload)['data'] ?? [];
     }
 
+    /**
+     * Daftarkan jadwal pickup baru. Mengantar mewajibkan date (mm-dd-yyyy)
+     * dan time (9:00–18:00), minimal 90 menit dari sekarang.
+     */
+    public function createTime(string $addressId, string $date, string $time): array
+    {
+        return $this->post('time', [
+            'address_id' => $addressId,
+            'date' => $date,
+            'time' => $time,
+        ])['data'] ?? [];
+    }
+
     public function getOrderByTracking(string $trackingId): array
     {
         $data = $this->get('order', ['tracking_id' => $trackingId])['data'] ?? [];
