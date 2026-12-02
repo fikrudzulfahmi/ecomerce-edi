@@ -186,6 +186,8 @@ class MengantarProvider implements ShippingProviderInterface
             )),
         ];
 
+        $checks['pickup_time_sample'] = $this->client->getTimes()[0] ?? null;
+
         foreach ([
             'origin_id' => fn () => $this->originId(),
             'pickup_address_id' => fn () => $this->pickupAddressId(),
@@ -249,10 +251,10 @@ class MengantarProvider implements ShippingProviderInterface
         }
 
         foreach (['m-d-Y H:i', 'd-m-Y H:i', 'Y-m-d H:i'] as $format) {
-            $at = Carbon::createFromFormat($format, "{$date} {$time}");
-
-            if ($at !== false) {
-                return $at;
+            try {
+                return Carbon::createFromFormat($format, "{$date} {$time}");
+            } catch (\Throwable) {
+                continue;
             }
         }
 
