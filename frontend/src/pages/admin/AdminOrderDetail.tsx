@@ -10,6 +10,7 @@ import {
   refreshAdminTracking,
 } from '../../api/admin'
 import { formatRupiah } from '../../lib/format'
+import { extractErrorMessage } from '../../lib/errors'
 import { orderStatusLabel, orderStatusTone } from '../../lib/order-status'
 import type { OrderStatus } from '../../lib/types'
 import { Button } from '../../components/ui/Button'
@@ -93,7 +94,11 @@ export function AdminOrderDetail() {
 
       {(confirm.isError || ship.isError || statusChange.isError) && (
         <div className="mt-4">
-          <Alert variant="error">Gagal memproses aksi.</Alert>
+          <Alert variant="error">
+            {extractErrorMessage(
+              ship.error ?? statusChange.error ?? confirm.error,
+            )}
+          </Alert>
         </div>
       )}
 

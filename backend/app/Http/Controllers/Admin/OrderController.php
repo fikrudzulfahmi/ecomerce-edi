@@ -90,7 +90,15 @@ class OrderController
             throw new BusinessException('Resi sudah dibuat.');
         }
 
-        $result = $this->shipping->createShipment($order);
+        try {
+            $result = $this->shipping->createShipment($order);
+        } catch (BusinessException $e) {
+            throw new BusinessException($e->getMessage().' ['.$this->shipping->describe($order).']');
+        } catch (\Throwable $e) {
+            report($e);
+
+            throw new BusinessException('Gagal membuat resi: '.$e->getMessage());
+        }
 
         $order->shipment->update([
             'awb' => $result['awb'],

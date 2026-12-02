@@ -134,6 +134,33 @@ class MengantarProvider implements ShippingProviderInterface
         );
     }
 
+    /**
+     * Ringkasan prasyarat resi, dipakai pada pesan error agar admin tahu
+     * bagian mana yang belum siap tanpa membuka log server.
+     */
+    public function describe(Order $order): string
+    {
+        $order->loadMissing('items.product', 'shipment');
+
+        $address = $order->address_snapshot ?? [];
+
+        $parts = [
+            'shipment='.($order->shipment ? 'ada' : 'TIDAK ADA'),
+            'kurir='.($order->shipment?->courier ?: 'KOSONG'),
+            'alamat='.($address !== [] ? 'ada' : 'TIDAK ADA'),
+        ];
+
+        foreach (['recipient', 'phone', 'detail', 'district', 'city', 'province'] as $field) {
+            if (($address[$field] ?? '') === '') {
+                $parts[] = "alamat.{$field}=KOSONG";
+            }
+        }
+
+        $parts[] = 'berat='.(int) $this->orderWeight($order).'g';
+
+        return implode(', ', $parts);
+    }
+
     private function orderWeight(Order $order): float
     {
         return (float) $order->items->reduce(
