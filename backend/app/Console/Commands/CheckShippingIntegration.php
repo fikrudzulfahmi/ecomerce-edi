@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Enums\OrderStatus;
+use App\Models\Order;
 use App\Services\Shipping\MengantarClient;
 use App\Services\Shipping\MengantarProvider;
 use Illuminate\Console\Command;
@@ -16,7 +18,10 @@ use Illuminate\Console\Command;
  */
 class CheckShippingIntegration extends Command
 {
-    protected $signature = 'shipping:check {--write : tulis hasil ke public/shipping-check.json}';
+    protected $signature = 'shipping:check
+        {--write : tulis hasil ke public/shipping-check.json}
+        {--order= : periksa prasyarat resi untuk kode pesanan tertentu}
+        {--latest-order : periksa pesanan terbaru yang sudah dibayar dan belum punya resi}';
 
     protected $description = 'Uji koneksi API Mengantar (alamat & jadwal pickup)';
 
@@ -59,6 +64,15 @@ class CheckShippingIntegration extends Command
             }
         }
 
+        if ($order = $this->resolveOrder()) {
+            try {
+                $preflight = app(MengantarProvider::class)->preflight($order);
+                $result['preflight'] = $this->sanitize($preflight, $key);
+            } catch (\Throwable $e) {
+                $result['preflight_error'] = str_replace($key, '<KEY>', $e->getMessage());
+            }
+        }
+
         if ($this->option('write')) {
             $path = public_path('shipping-check.json');
             file_put_contents($path, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
@@ -67,5 +81,35 @@ class CheckShippingIntegration extends Command
         $this->line(json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
         return $result['ok'] ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function resolveOrder(): ?Order
+    {
+        if ($code = $this->option('order')) {
+            return Order::where('code', $code)->first();
+        }
+
+        if (! $this->option('latest-order')) {
+            return null;
+        }
+
+        return Order::where('status', OrderStatus::Paid->value)
+            ->whereDoesntHave('shipment', fn ($q) => $q->whereNotNull('awb'))
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function sanitize(array $data, string $key): array
+    {
+        return array_map(
+            static fn ($value) => is_string($value) && $key !== ''
+                ? str_replace($key, '<KEY>', $value)
+                : $value,
+            $data,
+        );
     }
 }

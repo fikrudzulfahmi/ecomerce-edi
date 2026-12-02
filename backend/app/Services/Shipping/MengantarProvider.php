@@ -161,6 +161,57 @@ class MengantarProvider implements ShippingProviderInterface
         return implode(', ', $parts);
     }
 
+    /**
+     * Uji seluruh prasyarat pembuatan resi untuk satu order tanpa membuat resi.
+     *
+     * @return array<string, mixed>
+     */
+    public function preflight(Order $order): array
+    {
+        $order->loadMissing('items.product', 'shipment');
+
+        $address = $order->address_snapshot ?? [];
+        $destination = $this->destinationFromOrder($order);
+
+        $checks = [
+            'order' => $order->code,
+            'status' => $order->status?->value,
+            'shipment' => $order->shipment !== null,
+            'courier' => $order->shipment?->courier,
+            'weight_gram' => (int) $this->orderWeight($order),
+            'missing_address_fields' => array_values(array_filter(
+                ['recipient', 'phone', 'detail', 'district', 'city', 'province'],
+                static fn (string $field) => (string) ($address[$field] ?? '') === '',
+            )),
+        ];
+
+        foreach ([
+            'origin_id' => fn () => $this->originId(),
+            'pickup_address_id' => fn () => $this->pickupAddressId(),
+            'pickup_time_id' => fn () => $this->pickupTimeId(),
+            'destination_id' => fn () => $this->resolveDestinationId($destination),
+        ] as $key => $resolve) {
+            try {
+                $checks[$key] = $resolve();
+            } catch (\Throwable $e) {
+                $checks[$key] = 'GAGAL: '.$e->getMessage();
+            }
+        }
+
+        try {
+            $estimates = $this->client->estimateAll(
+                (string) $checks['origin_id'],
+                (string) $checks['destination_id'],
+                max(0.1, $this->orderWeight($order) / 1000),
+            );
+            $checks['estimate_couriers'] = array_keys($estimates);
+        } catch (\Throwable $e) {
+            $checks['estimate_error'] = $e->getMessage();
+        }
+
+        return $checks;
+    }
+
     private function orderWeight(Order $order): float
     {
         return (float) $order->items->reduce(
