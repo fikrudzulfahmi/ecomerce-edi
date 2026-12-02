@@ -6,6 +6,7 @@ namespace App\Services\Shipping;
 
 use App\Exceptions\BusinessException;
 use App\Models\Order;
+use Illuminate\Support\Carbon;
 
 class MengantarProvider implements ShippingProviderInterface
 {
@@ -212,6 +213,52 @@ class MengantarProvider implements ShippingProviderInterface
         return $checks;
     }
 
+    /**
+     * Ambil slot jadwal yang masih bisa dipakai (minimal 90 menit dari sekarang).
+     * Mengantar tetap menyimpan slot lama yang sudah lewat; memakainya membuat
+     * pembuatan resi ditolak.
+     *
+     * @param  array<int, array<string, mixed>>  $slots
+     * @return array<string, mixed>|null
+     */
+    private function usableTime(array $slots): ?array
+    {
+        $minimum = now()->addMinutes(90);
+
+        foreach ($slots as $slot) {
+            $at = $this->slotStart($slot);
+
+            if ($at === null || $at->greaterThanOrEqualTo($minimum)) {
+                return $slot;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $slot
+     */
+    private function slotStart(array $slot): ?Carbon
+    {
+        $date = (string) ($slot['date'] ?? '');
+        $time = (string) ($slot['time'] ?? '');
+
+        if ($date === '' || $time === '') {
+            return null;
+        }
+
+        foreach (['m-d-Y H:i', 'd-m-Y H:i', 'Y-m-d H:i'] as $format) {
+            $at = Carbon::createFromFormat($format, "{$date} {$time}");
+
+            if ($at !== false) {
+                return $at;
+            }
+        }
+
+        return null;
+    }
+
     private function orderWeight(Order $order): float
     {
         return (float) $order->items->reduce(
@@ -294,7 +341,7 @@ class MengantarProvider implements ShippingProviderInterface
             return $id;
         }
 
-        $time = $this->client->getTimes()[0] ?? null;
+        $time = $this->usableTime($this->client->getTimes());
 
         if (! $time) {
             $time = $this->schedulePickupTime();
