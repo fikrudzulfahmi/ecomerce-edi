@@ -15,16 +15,23 @@ class PaymentStatusTest extends TestCase
             'payment.gateways' => ['komerce' => false, 'ipaymu' => true],
             'ipaymu.va' => '0000001234567890',
             'ipaymu.api_key' => 'rahasia-sekali',
+            'mengantar.api_key' => 'kunci-kurir-rahasia',
+            'mengantar.webhook_secret' => 'secret-webhook-rahasia',
         ]);
 
         $response = $this->getJson('/api/v1/payment-status')->assertOk();
 
-        $body = $response->getContent();
-        $this->assertStringNotContainsString('0000001234567890', (string) $body);
-        $this->assertStringNotContainsString('rahasia-sekali', (string) $body);
+        $body = (string) $response->getContent();
+        $this->assertStringNotContainsString('0000001234567890', $body);
+        $this->assertStringNotContainsString('rahasia-sekali', $body);
+        $this->assertStringNotContainsString('kunci-kurir-rahasia', $body);
+        $this->assertStringNotContainsString('secret-webhook-rahasia', $body);
 
         $response->assertJsonPath('data.driver', 'ipaymu')
             ->assertJsonPath('data.ipaymu.enabled', true)
-            ->assertJsonPath('data.komerce.enabled', false);
+            ->assertJsonPath('data.komerce.enabled', false)
+            ->assertJsonPath('data.shipping.provider', 'mengantar')
+            ->assertJsonPath('data.shipping.configured', true)
+            ->assertJsonPath('data.shipping.webhook_configured', true);
     }
 }
