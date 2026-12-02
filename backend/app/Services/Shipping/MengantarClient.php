@@ -60,11 +60,16 @@ class MengantarClient
      */
     public function createTime(string $addressId, string $date, string $time): array
     {
-        return $this->post('time', [
+        $data = $this->post('time', [
             'address_id' => $addressId,
             'date' => $date,
             'time' => $time,
         ])['data'] ?? [];
+
+        // Cache invalid: jadwal baru harus terbaca pada getTimes() berikutnya.
+        $this->timesCache = null;
+
+        return $data;
     }
 
     public function getOrderByTracking(string $trackingId): array

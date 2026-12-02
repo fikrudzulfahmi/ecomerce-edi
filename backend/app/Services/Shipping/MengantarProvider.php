@@ -272,7 +272,11 @@ class MengantarProvider implements ShippingProviderInterface
         );
 
         if ($created === []) {
-            return null;
+            // Sebagian respons hanya mengembalikan success tanpa data;
+            // ambil ulang daftar jadwal agar time_id tetap didapat.
+            $reloaded = $this->client->getTimes()[0] ?? null;
+
+            return $reloaded ?: null;
         }
 
         // Respons bisa berupa objek slot tunggal atau daftar slot.
@@ -282,21 +286,24 @@ class MengantarProvider implements ShippingProviderInterface
     }
 
     /**
+     * Mengantar hanya menerima jam 09:00–20:00 dan jadwal minimal 90 menit
+     * dari sekarang; ambil slot aman berikutnya (150 menit) atau besok 09:00.
+     *
      * @return array{date: string, time: string}
      */
     private function nextPickupSlot(): array
     {
-        $candidate = now()->addMinutes(120);
+        $candidate = now()->addMinutes(150);
 
-        if ((int) $candidate->format('H') >= 18) {
+        if ((int) $candidate->format('H') > 20) {
             $candidate = now()->addDay()->setTime(9, 0);
         }
 
-        $hour = max(9, (int) $candidate->format('H'));
+        $hour = min(20, max(9, (int) $candidate->format('H')));
 
         return [
             'date' => $candidate->format('m-d-Y'),
-            'time' => sprintf('%d:00', $hour),
+            'time' => sprintf('%02d:00', $hour),
         ];
     }
 
