@@ -243,11 +243,23 @@ class MengantarProvider implements ShippingProviderInterface
      */
     private function slotStart(array $slot): ?Carbon
     {
-        $date = (string) ($slot['date'] ?? '');
+        $date = $slot['date'] ?? '';
         $time = (string) ($slot['time'] ?? '');
 
         if ($date === '' || $time === '') {
             return null;
+        }
+
+        // Mengantar mengirim tanggal sebagai epoch milidetik, mis. 1796238000000.
+        if (is_numeric($date)) {
+            try {
+                [$hour, $minute] = array_pad(explode(':', $time), 2, '00');
+
+                return Carbon::createFromTimestampMs((int) $date)
+                    ->setTime((int) $hour, (int) $minute);
+            } catch (\Throwable) {
+                return null;
+            }
         }
 
         foreach (['m-d-Y H:i', 'd-m-Y H:i', 'Y-m-d H:i'] as $format) {
