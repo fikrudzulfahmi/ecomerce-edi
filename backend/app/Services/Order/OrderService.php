@@ -7,6 +7,7 @@ namespace App\Services\Order;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Exceptions\BusinessException;
+use App\Mail\OrderInvoiceMail;
 use App\Models\Address;
 use App\Models\Order;
 use App\Models\Product;
@@ -18,6 +19,7 @@ use App\Services\Payment\PaymentResult;
 use App\Services\Shipping\ShippingOption;
 use App\Services\Stock\StockService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class OrderService
@@ -220,6 +222,33 @@ class OrderService
                     : 'Pembayaran berhasil dikonfirmasi. Pesanan menunggu diproses penjual.',
             );
         });
+
+        $this->sendInvoice($order);
+    }
+
+    /**
+     * Kirim invoice ke email pembeli. Kegagalan email tidak boleh
+     * membatalkan pencatatan pembayaran.
+     */
+    public function sendInvoice(Order $order): bool
+    {
+        try {
+            $order->loadMissing(['user', 'items', 'payment', 'shipment']);
+
+            $email = $order->user?->email;
+
+            if (! $email) {
+                return false;
+            }
+
+            Mail::to($email)->send(new OrderInvoiceMail($order));
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     public function markFailed(Order $order): void

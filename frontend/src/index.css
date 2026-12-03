@@ -67,3 +67,28 @@
     @apply font-sans font-bold;
   }
 }
+
+/* Cetak invoice: hanya lembar invoice yang tampil. */
+@media print {
+  body {
+    background: #fff;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #invoice-sheet,
+  #invoice-sheet * {
+    visibility: visible;
+  }
+
+  #invoice-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
+}

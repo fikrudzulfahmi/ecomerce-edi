@@ -255,3 +255,9 @@ export async function simulateAdminOrderStatus(
   )
   return data.data
 }
+
+/** Kirim ulang invoice pesanan ke email pembeli. */
+export async function sendOrderInvoice(code: string): Promise<string> {
+  const { data } = await api.post<{ message: string }>(`/admin/orders/${code}/send-invoice`)
+  return data.message
+}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, CreditCard, MapPin, Truck } from 'lucide-react'
+import { Check, Copy, CreditCard, Mail, MapPin, Truck } from 'lucide-react'
 import {
   changeOrderStatus,
   confirmOrderPayment,
@@ -9,6 +9,7 @@ import {
   fetchAdminOrder,
   fetchShippingMode,
   refreshAdminTracking,
+  sendOrderInvoice,
   simulateAdminOrderStatus,
 } from '../../api/admin'
 import { formatRupiah } from '../../lib/format'
@@ -62,6 +63,31 @@ export function AdminOrderDetail() {
     staleTime: 5 * 60 * 1000,
   })
   const [copied, setCopied] = useState(false)
+  const [copiedAwb, setCopiedAwb] = useState(false)
+  const [invoiceMsg, setInvoiceMsg] = useState<string | null>(null)
+
+  const copyAwb = async () => {
+    const awb = order?.shipment?.awb
+    if (!awb) return
+    try {
+      await navigator.clipboard.writeText(awb)
+    } catch {
+      const el = document.createElement('textarea')
+      el.value = awb
+      document.body.appendChild(el)
+      el.select()
+      document.execCommand('copy')
+      document.body.removeChild(el)
+    }
+    setCopiedAwb(true)
+    setTimeout(() => setCopiedAwb(false), 2000)
+  }
+
+  const sendInvoice = useMutation({
+    mutationFn: () => sendOrderInvoice(code),
+    onSuccess: (message: string) => setInvoiceMsg(message),
+    onError: () => setInvoiceMsg(null),
+  })
 
   const copyWaMessage = async () => {
     if (!order) return
@@ -250,15 +276,25 @@ export function AdminOrderDetail() {
               <h2 className="flex items-center gap-2 font-bold text-navy">
                 <Truck className="h-4 w-4" /> Pengiriman
               </h2>
-              <p className="mt-2 text-sm text-ink-muted">
-                {order.shipment.courier} {order.shipment.service}
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+                <span>
+                  {order.shipment.courier} {order.shipment.service}
+                </span>
                 {order.shipment.awb && (
-                  <>
-                    {' '}
-                    · Resi: <span className="font-mono font-medium text-navy">{order.shipment.awb}</span>
-                  </>
+                  <span className="flex items-center gap-1">
+                    <span>· Resi:</span>
+                    <span className="font-mono font-medium text-navy">{order.shipment.awb}</span>
+                    <button
+                      type="button"
+                      onClick={copyAwb}
+                      className="inline-flex items-center gap-1 rounded border border-cream-darker px-1.5 py-0.5 text-xs hover:bg-cream hover:text-ink"
+                    >
+                      {copiedAwb ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedAwb ? 'Tersalin' : 'Salin'}
+                    </button>
+                  </span>
                 )}
-              </p>
+              </div>
               {order.shipment.cod_amount > 0 && (
                 <p className="text-sm text-ink-muted">COD: {formatRupiah(order.shipment.cod_amount)}</p>
               )}
@@ -290,6 +326,18 @@ export function AdminOrderDetail() {
               <span className="text-orange-dark">{formatRupiah(order.total)}</span>
             </div>
           </div>
+
+          {invoiceMsg && (
+            <p className="mt-3 rounded bg-green-50 px-3 py-2 text-xs text-green-700">{invoiceMsg}</p>
+          )}
+          <Button
+            variant="secondary"
+            className="mt-3 w-full"
+            onClick={() => sendInvoice.mutate()}
+            loading={sendInvoice.isPending}
+          >
+            <Mail className="h-4 w-4" /> Kirim invoice ke email pembeli
+          </Button>
         </aside>
       </div>
     </div>

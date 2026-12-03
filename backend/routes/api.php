@@ -186,5 +186,6 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/orders/{code}/status', [AdminOrderController::class, 'changeStatus']);
         Route::post('/orders/{code}/refresh-tracking', [AdminOrderController::class, 'refreshTracking']);
         Route::post('/orders/{code}/simulate-status', [AdminOrderController::class, 'simulateStatus']);
+        Route::post('/orders/{code}/send-invoice', [AdminOrderController::class, 'sendInvoice']);
     });
 });

@@ -97,6 +97,23 @@ class OrderController
         ]);
     }
 
+    public function sendInvoice(string $code): JsonResponse
+    {
+        $order = Order::where('code', $code)->with('user')->firstOrFail();
+
+        if (! $order->user?->email) {
+            throw new BusinessException('Pembeli tidak punya alamat email.');
+        }
+
+        $sent = app(OrderService::class)->sendInvoice($order);
+
+        if (! $sent) {
+            throw new BusinessException('Gagal mengirim invoice. Periksa konfigurasi MAIL_* di hosting.');
+        }
+
+        return response()->json(['message' => 'Invoice dikirim ke '.$order->user->email]);
+    }
+
     public function show(string $code): JsonResponse
     {
         $order = Order::where('code', $code)

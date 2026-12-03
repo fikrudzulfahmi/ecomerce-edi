@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, MapPin, PackageCheck, Star, Truck } from 'lucide-react'
+import { Check, Copy, Download, FileText, MapPin, PackageCheck, Star, Truck } from 'lucide-react'
 import {
   useCancelOrder,
   useConfirmReceipt,
@@ -30,6 +30,24 @@ export function OrderDetail() {
   const tracking = useOrderTracking(code, hasAwb)
   const queryClient = useQueryClient()
   const [refreshingTracking, setRefreshingTracking] = useState(false)
+  const [copiedAwb, setCopiedAwb] = useState(false)
+
+  const copyAwb = async () => {
+    const awb = order?.shipment?.awb
+    if (!awb) return
+    try {
+      await navigator.clipboard.writeText(awb)
+    } catch {
+      const el = document.createElement('textarea')
+      el.value = awb
+      document.body.appendChild(el)
+      el.select()
+      document.execCommand('copy')
+      document.body.removeChild(el)
+    }
+    setCopiedAwb(true)
+    setTimeout(() => setCopiedAwb(false), 2000)
+  }
 
   const refreshTracking = async () => {
     setRefreshingTracking(true)
@@ -116,9 +134,16 @@ export function OrderDetail() {
             {new Date(order.created_at).toLocaleString('id-ID')}
           </p>
         </div>
-        <span className={`rounded px-3 py-1 text-sm font-medium ${orderStatusTone(order.status)}`}>
-          {orderStatusLabel(order.status)}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className={`rounded px-3 py-1 text-sm font-medium ${orderStatusTone(order.status)}`}>
+            {orderStatusLabel(order.status)}
+          </span>
+          <Link to={`/orders/${order.code}/invoice`}>
+            <Button variant="secondary">
+              <FileText className="h-4 w-4" /> Invoice
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {cancel.isError && (
@@ -213,15 +238,26 @@ export function OrderDetail() {
               <h2 className="flex items-center gap-2 text-lg font-bold">
                 <Truck className="h-5 w-5 text-navy" /> Pengiriman
               </h2>
-              <p className="mt-2 text-sm text-ink-muted">
-                {order.shipment.courier} {order.shipment.service}
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-ink-muted">
+                  {order.shipment.courier} {order.shipment.service}
+                </span>
                 {order.shipment.awb && (
-                  <>
-                    {' '}
-                    · Resi: <span className="font-mono">{order.shipment.awb}</span>
-                  </>
+                  <span className="flex items-center gap-1">
+                    <span className="text-ink-muted">· Resi:</span>
+                    <span className="font-mono font-semibold">{order.shipment.awb}</span>
+                    <button
+                      type="button"
+                      onClick={copyAwb}
+                      className="inline-flex items-center gap-1 rounded border border-cream-darker px-1.5 py-0.5 text-xs text-ink-muted hover:bg-cream hover:text-ink"
+                      aria-label="Salin nomor resi"
+                    >
+                      {copiedAwb ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedAwb ? 'Tersalin' : 'Salin'}
+                    </button>
+                  </span>
                 )}
-              </p>
+              </div>
               {order.shipment.cod_amount > 0 && (
                 <p className="mt-1 text-sm text-ink-muted">
                   COD: {formatRupiah(order.shipment.cod_amount)}

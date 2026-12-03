@@ -12,6 +12,7 @@ import { Payment } from './pages/Payment'
 import { Addresses } from './pages/Addresses'
 import { Orders } from './pages/Orders'
 import { OrderDetail } from './pages/OrderDetail'
+import { Invoice } from './pages/Invoice'
 import { Library } from './pages/Library'
 import { Login } from './pages/Login'
 import { Register } from './pages/Register'
@@ -61,6 +62,7 @@ function App() {
             <Route path="/addresses" element={<Addresses />} />
             <Route path="/orders" element={<Orders />} />
             <Route path="/orders/:code" element={<OrderDetail />} />
+            <Route path="/orders/:code/invoice" element={<Invoice />} />
             <Route path="/library" element={<Library />} />
             <Route path="/account" element={<Account />} />
           </Route>
