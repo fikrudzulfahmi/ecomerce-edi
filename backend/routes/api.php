@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SocialAuthController;
+use App\Http\Controllers\Api\TelegramWebhookController;
 use App\Http\Controllers\PaymentStatusController;
 use App\Http\Controllers\StoreProfileController;
 use Illuminate\Support\Facades\Route;
@@ -61,6 +62,10 @@ Route::prefix('v1')->group(function (): void {
 
     // Webhook Komerce (publik, HMAC-SHA256 raw body + header X-Callback-Api-Key)
     Route::post('/webhooks/komerce', KomerceWebhookController::class)
+        ->withoutMiddleware('throttle:api');
+
+    // Webhook bot Telegram (publik, diverifikasi X-Telegram-Bot-Api-Secret-Token)
+    Route::post('/telegram/webhook', TelegramWebhookController::class)
         ->withoutMiddleware('throttle:api');
 
     // Metode pembayaran online yang tersedia (Komerce VA/QRIS)

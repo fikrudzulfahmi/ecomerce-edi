@@ -13,6 +13,7 @@ use App\Services\Order\OrderService;
 use App\Services\Shipping\MengantarClient;
 use App\Services\Shipping\MengantarProvider;
 use App\Services\Shipping\OrderTrackingService;
+use App\Services\Telegram\OrderNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,7 @@ class OrderController
         private readonly MengantarProvider $shipping,
         private readonly OrderService $orders,
         private readonly OrderTrackingService $tracking,
+        private readonly OrderNotifier $notifier,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -152,35 +154,7 @@ class OrderController
             ->with(['items.product', 'shipment', 'payment'])
             ->firstOrFail();
 
-        if ($order->shipment?->awb) {
-            throw new BusinessException('Resi sudah dibuat.');
-        }
-
-        try {
-            $result = $this->shipping->createShipment($order);
-        } catch (BusinessException $e) {
-            throw new BusinessException($e->getMessage().' ['.$this->shipping->describe($order).']');
-        } catch (\Throwable $e) {
-            report($e);
-
-            throw new BusinessException('Gagal membuat resi: '.$e->getMessage());
-        }
-
-        $order->shipment->update([
-            'awb' => $result['awb'],
-            'status' => 'pickup_pending',
-        ]);
-
-        if ($order->payment_method?->value !== 'cod' && $order->status === OrderStatus::Paid) {
-            $order->update(['status' => OrderStatus::Processing]);
-        }
-
-        $order->logEvent(
-            'Pesanan dikirim',
-            "Nomor resi {$result['awb']}. Paket menunggu dijemput kurir.",
-            null,
-            ['awb' => $result['awb'], 'courier' => $order->shipment->courier],
-        );
+        $this->orders->shipOrder($order);
 
         return response()->json(['data' => new OrderResource($order->load(['shipment', 'payment']))]);
     }
@@ -195,10 +169,10 @@ class OrderController
         }
 
         $order->update(['status' => $status]);
-        $order->logEvent(
-            self::STATUS_TITLES[$status->value] ?? 'Status pesanan diperbarui',
-            'Diperbarui oleh admin.',
-        );
+        $title = self::STATUS_TITLES[$status->value] ?? 'Status pesanan diperbarui';
+        $order->logEvent($title, 'Diperbarui oleh admin.');
+
+        $this->notifier->statusChanged($order, $title);
 
         return response()->json(['data' => new OrderResource($order->load(['shipment', 'payment']))]);
     }

@@ -8,10 +8,13 @@ use App\Enums\OrderStatus;
 use App\Exceptions\WebhookRejectedException;
 use App\Models\Shipment;
 use App\Models\WebhookLog;
+use App\Services\Telegram\OrderNotifier;
 
 class MengantarWebhookService
 {
     private const MAX_AGE_MS = 300_000; // 5 menit
+
+    public function __construct(private readonly OrderNotifier $notifier) {}
 
     public function handle(string $rawBody, string $signature, string $timestamp, ?string $secret = null): void
     {
@@ -88,12 +91,14 @@ class MengantarWebhookService
 
         if ($newStatus && $order->status !== $newStatus) {
             $order->update(['status' => $newStatus]);
+            $title = $this->eventTitle($statusCategory);
             $order->logEvent(
-                $this->eventTitle($statusCategory),
+                $title,
                 "Status kurir: {$statusCategory}.",
                 null,
                 ['awb' => $cnoteNo, 'status_category' => $statusCategory],
             );
+            $this->notifier->statusChanged($order, $title);
         }
 
         $shipment->update(['status' => strtolower($statusCategory)]);

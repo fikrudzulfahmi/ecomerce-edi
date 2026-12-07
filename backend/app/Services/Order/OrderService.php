@@ -16,8 +16,10 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Services\Payment\PaymentProviderInterface;
 use App\Services\Payment\PaymentResult;
+use App\Services\Shipping\MengantarProvider;
 use App\Services\Shipping\ShippingOption;
 use App\Services\Stock\StockService;
+use App\Services\Telegram\OrderNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -27,6 +29,8 @@ class OrderService
     public function __construct(
         private readonly StockService $stock,
         private readonly PaymentProviderInterface $payment,
+        private readonly MengantarProvider $shipping,
+        private readonly OrderNotifier $notifier,
     ) {}
 
     public function createFromCart(
@@ -224,6 +228,55 @@ class OrderService
         });
 
         $this->sendInvoice($order);
+
+        $this->notifier->newOrderPaid($order);
+    }
+
+    /**
+     * Buat resi (AWB) di Mengantar untuk order yang sudah dibayar.
+     * Dipakai panel admin dan bot Telegram.
+     *
+     * @return array{awb: ?string, order_id: ?string, batch: ?string, is_paid: bool}
+     */
+    public function shipOrder(Order $order): array
+    {
+        $order->loadMissing(['items.product', 'shipment', 'payment']);
+
+        if ($order->shipment?->awb) {
+            throw new BusinessException('Resi sudah dibuat.');
+        }
+
+        try {
+            $result = $this->shipping->createShipment($order);
+        } catch (BusinessException $e) {
+            throw new BusinessException($e->getMessage().' ['.$this->shipping->describe($order).']');
+        } catch (\Throwable $e) {
+            report($e);
+
+            throw new BusinessException('Gagal membuat resi: '.$e->getMessage());
+        }
+
+        $order->shipment->update([
+            'awb' => $result['awb'],
+            'status' => 'pickup_pending',
+        ]);
+
+        if ($order->payment_method?->value !== 'cod' && $order->status === OrderStatus::Paid) {
+            $order->update(['status' => OrderStatus::Processing]);
+        }
+
+        $order->logEvent(
+            'Pesanan dikirim',
+            "Nomor resi {$result['awb']}. Paket menunggu dijemput kurir.",
+            null,
+            ['awb' => $result['awb'], 'courier' => $order->shipment->courier],
+        );
+
+        if ($result['awb']) {
+            $this->notifier->resiCreated($order->refresh(), (string) $result['awb']);
+        }
+
+        return $result;
     }
 
     /**
