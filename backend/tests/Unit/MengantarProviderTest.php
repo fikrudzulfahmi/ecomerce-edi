@@ -39,7 +39,7 @@ class MengantarProviderTest extends TestCase
                         'JNE' => ['price' => 12000, 'estimatedDate' => '2-4 hari'],
                         'JNECargo' => ['price' => 999999],
                         'SiCepat' => ['unsupported' => true],
-                        'SAP' => ['price' => 10000],
+                        'Sap' => ['price' => 10000],
                     ],
                 ]);
             }
@@ -57,7 +57,7 @@ class MengantarProviderTest extends TestCase
 
     public function test_builds_options_skipping_unsupported_and_cargo(): void
     {
-        config()->set('mengantar.couriers', ['JNE', 'SiCepat', 'SAP']);
+        config()->set('mengantar.couriers', ['JNE', 'SiCepat', 'Sap']);
 
         $provider = new MengantarProvider(new MengantarClient('https://app.mengantar.com', 'key'));
         $options = $provider->getOptions(
@@ -69,6 +69,23 @@ class MengantarProviderTest extends TestCase
         $this->assertSame('JNE', $options[0]->courier);
         $this->assertSame(12000, $options[0]->cost);
         $this->assertSame('2-4 hari', $options[0]->estimate);
-        $this->assertSame('SAP', $options[1]->courier);
+        $this->assertSame('Sap', $options[1]->courier);
+    }
+
+    public function test_normalizes_legacy_courier_codes(): void
+    {
+        $provider = new MengantarProvider(new MengantarClient('https://app.mengantar.com', 'key'));
+
+        $this->assertSame('Sap', $provider->normalizeCourier('SAP'));
+        $this->assertSame('Sap', $provider->normalizeCourier('sap'));
+        $this->assertSame('JNE', $provider->normalizeCourier('jne'));
+        $this->assertSame('JT', $provider->normalizeCourier('jnt'));
+        $this->assertSame('JT', $provider->normalizeCourier('J&T'));
+        $this->assertSame('SiCepat', $provider->normalizeCourier('sicepat'));
+        $this->assertSame('iDexpress', $provider->normalizeCourier('IDEXPRESS'));
+        $this->assertSame('anteraja', $provider->normalizeCourier('antera'));
+        $this->assertSame('pos', $provider->normalizeCourier('POS'));
+        $this->assertSame('spx', $provider->normalizeCourier('Shopee Express'));
+        $this->assertSame('lion', $provider->normalizeCourier('lion'));
     }
 }

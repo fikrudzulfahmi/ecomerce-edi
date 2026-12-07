@@ -39,6 +39,6 @@ return [
 
     'couriers' => array_values(array_filter(array_map(
         'trim',
-        explode(',', env('MENGANTAR_COURIERS', 'JNE,SiCepat,SAP,JT,anteraja,lion,pos,spx,iDexpress')),
+        explode(',', env('MENGANTAR_COURIERS', 'JNE,SiCepat,Sap,JT,anteraja,lion,pos,spx,iDexpress')),
     ))),
 ];

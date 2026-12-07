@@ -61,7 +61,7 @@ class MengantarProvider implements ShippingProviderInterface
         $destination = $this->destinationFromOrder($order);
 
         $payload = [
-            'courier' => $shipment->courier,
+            'courier' => $this->normalizeCourier($shipment->courier),
             'pickup' => [
                 'type' => 'scheduledPickup',
                 'volume' => 'volumeMotor',
@@ -461,5 +461,25 @@ class MengantarProvider implements ShippingProviderInterface
     private function couriers(): array
     {
         return config('mengantar.couriers', []);
+    }
+
+    /**
+     * Kode kurir Mengantar case-sensitive. Legasi checkout menyimpan 'SAP'
+     * (uppercase) padahal API hanya menerima 'Sap'.
+     */
+    public function normalizeCourier(string $courier): string
+    {
+        return match (strtolower($courier)) {
+            'sap', 'sap express', 'sap express indonesia' => 'Sap',
+            'jne', 'jne express' => 'JNE',
+            'jnt', 'j&t', 'j&t express' => 'JT',
+            'sicepat' => 'SiCepat',
+            'idexpress', 'id express' => 'iDexpress',
+            'antera', 'anteraja' => 'anteraja',
+            'lion', 'lion parcel' => 'lion',
+            'pos', 'pos indonesia' => 'pos',
+            'spx', 'shopee express' => 'spx',
+            default => $courier,
+        };
     }
 }
