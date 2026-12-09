@@ -30,7 +30,7 @@ function categoryIcon(slug: string): LucideIcon {
 }
 
 const FEATURES: { icon: LucideIcon; label: string; sub: string }[] = [
-  { icon: Truck, label: 'Kirim Mengantar', sub: 'Ongkir real-time' },
+  { icon: Truck, label: 'Kirim se-Indonesia', sub: 'Ongkir real-time' },
   { icon: Download, label: 'E-book instan', sub: 'Langsung diunduh' },
   { icon: Wallet, label: 'COD tersedia', sub: 'Bayar di tempat' },
 ]

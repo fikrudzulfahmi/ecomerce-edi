@@ -460,7 +460,7 @@ class MengantarProvider implements ShippingProviderInterface
 
     private function couriers(): array
     {
-        return config('mengantar.couriers', []);
+        return CourierCatalog::enabledCodes();
     }
 
     /**

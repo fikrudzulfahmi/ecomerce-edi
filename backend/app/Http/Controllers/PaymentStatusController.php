@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Payment\IpaymuClient;
 use App\Services\Payment\KomerceClient;
+use App\Services\Shipping\CourierCatalog;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -47,7 +48,7 @@ class PaymentStatusController
                     'base_url' => (string) config('mengantar.base_url'),
                     'webhook_url' => url('/'.ltrim((string) config('mengantar.webhook_path'), '/')),
                     'webhook_configured' => filled(config('mengantar.webhook_secret')),
-                    'courier_count' => count((array) config('mengantar.couriers', [])),
+                    'courier_count' => count(CourierCatalog::enabledCodes()),
                 ],
             ],
         ]);

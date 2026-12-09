@@ -239,6 +239,11 @@ export interface Voucher {
   is_active: boolean
 }
 
+export interface CourierOption {
+  code: string
+  name: string
+}
+
 export interface AdminSettings {
   handling_fee: number
   store_name: string
@@ -249,6 +254,8 @@ export interface AdminSettings {
   store_address: string
   store_hours: string
   store_refund_days: number
+  enabled_couriers: string[]
+  available_couriers: CourierOption[]
 }
 
 export interface Banner {

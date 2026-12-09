@@ -6,8 +6,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\StoreProfileController;
 use App\Models\Setting;
+use App\Services\Shipping\CourierCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SettingController
 {
@@ -33,6 +35,8 @@ class SettingController
         }
 
         $data['store_refund_days'] = (int) ($data['store_refund_days'] ?: StoreProfileController::DEFAULTS['store_refund_days']);
+        $data['enabled_couriers'] = CourierCatalog::enabledCodes();
+        $data['available_couriers'] = CourierCatalog::available();
 
         return response()->json(['data' => $data]);
     }
@@ -49,7 +53,14 @@ class SettingController
             'store_address' => ['sometimes', 'nullable', 'string', 'max:500'],
             'store_hours' => ['sometimes', 'nullable', 'string', 'max:120'],
             'store_refund_days' => ['sometimes', 'integer', 'min:0', 'max:90'],
+            'enabled_couriers' => ['sometimes', 'array', 'min:1'],
+            'enabled_couriers.*' => ['string', Rule::in(CourierCatalog::availableCodes())],
         ]);
+
+        if (array_key_exists('enabled_couriers', $data)) {
+            CourierCatalog::saveEnabled($data['enabled_couriers']);
+            unset($data['enabled_couriers']);
+        }
 
         foreach ($data as $key => $value) {
             Setting::set($key, (string) ($value ?? ''));

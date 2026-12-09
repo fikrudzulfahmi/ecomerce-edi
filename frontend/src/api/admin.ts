@@ -168,7 +168,9 @@ export async function fetchSettings(): Promise<AdminSettings> {
   return data.data
 }
 
-export async function updateSettings(settings: AdminSettings): Promise<AdminSettings> {
+export type AdminSettingsUpdate = Omit<AdminSettings, 'available_couriers'>
+
+export async function updateSettings(settings: AdminSettingsUpdate): Promise<AdminSettings> {
   const { data } = await api.put<{ data: AdminSettings }>('/admin/settings', settings)
   return data.data
 }
