@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
+import { BookOpen, ClipboardList, LayoutDashboard, LogOut, MapPin } from 'lucide-react'
 import { useAuthStore } from '../store/auth'
 import { changePassword, updateProfile } from '../api/profile'
 import { extractErrorMessage } from '../lib/errors'
@@ -11,6 +13,8 @@ import { Alert } from '../components/ui/Alert'
 export function Account() {
   const user = useAuthStore((s) => s.user)
   const setUser = useAuthStore((s) => s.setUser)
+  const logout = useAuthStore((s) => s.logout)
+  const navigate = useNavigate()
 
   const [name, setName] = useState(user?.name ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
@@ -60,12 +64,62 @@ export function Account() {
 
   const hasPassword = user.has_password
 
+  const handleLogout = async () => {
+    await logout()
+    navigate('/')
+  }
+
   return (
     <Container className="py-10">
-      <h1 className="text-2xl font-bold">Pengaturan Akun</h1>
-      <p className="mt-1 text-sm text-ink-muted">Kelola profil dan keamanan akunmu.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Pengaturan Akun</h1>
+          <p className="mt-1 text-sm text-ink-muted">Kelola profil dan keamanan akunmu.</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
+        >
+          <LogOut className="h-4 w-4" />
+          Keluar
+        </button>
+      </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Link
+          to="/orders"
+          className="flex items-center gap-2.5 rounded-xl border border-cream-darker bg-white px-4 py-3 text-sm font-medium text-navy shadow-soft transition hover:bg-cream-dark/50"
+        >
+          <ClipboardList className="h-4 w-4 shrink-0" />
+          <span>Pesanan Saya</span>
+        </Link>
+        <Link
+          to="/library"
+          className="flex items-center gap-2.5 rounded-xl border border-cream-darker bg-white px-4 py-3 text-sm font-medium text-navy shadow-soft transition hover:bg-cream-dark/50"
+        >
+          <BookOpen className="h-4 w-4 shrink-0" />
+          <span>Pustaka E-Book</span>
+        </Link>
+        <Link
+          to="/addresses"
+          className="flex items-center gap-2.5 rounded-xl border border-cream-darker bg-white px-4 py-3 text-sm font-medium text-navy shadow-soft transition hover:bg-cream-dark/50"
+        >
+          <MapPin className="h-4 w-4 shrink-0" />
+          <span>Alamat</span>
+        </Link>
+        {user.role === 'admin' && (
+          <Link
+            to="/admin"
+            className="flex items-center gap-2.5 rounded-xl border border-navy/20 bg-navy/5 px-4 py-3 text-sm font-semibold text-navy shadow-soft transition hover:bg-navy/10"
+          >
+            <LayoutDashboard className="h-4 w-4 shrink-0" />
+            <span>Panel Admin</span>
+          </Link>
+        )}
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-cream-darker bg-white p-6 shadow-card">
           <h2 className="text-lg font-bold">Profil</h2>
           {!hasPassword && (

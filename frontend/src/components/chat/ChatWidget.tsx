@@ -68,7 +68,7 @@ export function ChatWidget() {
     <>
       <button
         onClick={toggleOpen}
-        className="fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-navy text-white shadow-glow transition hover:bg-navy-dark"
+        className="fixed bottom-20 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-navy text-white shadow-glow transition hover:bg-navy-dark md:bottom-5 md:right-5 print:hidden"
         aria-label="Chat toko"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
@@ -80,7 +80,7 @@ export function ChatWidget() {
       </button>
 
       {open && (
-        <div className="fixed bottom-24 right-5 z-50 flex h-[28rem] w-80 flex-col overflow-hidden rounded-2xl border border-cream-darker bg-white shadow-glow">
+        <div className="fixed bottom-36 left-4 right-4 z-50 flex h-[26rem] max-h-[60vh] flex-col overflow-hidden rounded-2xl border border-cream-darker bg-white shadow-glow sm:left-auto sm:w-80 md:bottom-24 md:right-5 md:h-[28rem] md:max-h-[75vh] print:hidden">
           <div className="bg-navy px-4 py-3 text-white">
             <p className="font-semibold">Chat Toko</p>
             <p className="text-xs text-white/70">Tanya stok, ongkir, atau produk</p>

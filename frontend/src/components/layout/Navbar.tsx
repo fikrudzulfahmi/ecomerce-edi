@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, LogOut, Search, ShoppingCart } from 'lucide-react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { BookOpen, LayoutDashboard, LogOut, Search, ShoppingCart } from 'lucide-react'
 import { Container } from './Container'
 import { useAuthStore } from '../../store/auth'
 import { useCart } from '../../api/hooks'
@@ -50,9 +50,20 @@ export function Navbar() {
         </form>
 
         <div className="flex shrink-0 items-center gap-1">
+          {user?.role === 'admin' && (
+            <Link
+              to="/admin"
+              className="rounded-full p-2 text-navy transition hover:bg-cream-dark md:hidden"
+              aria-label="Panel Admin"
+              title="Panel Admin"
+            >
+              <LayoutDashboard className="h-5 w-5" />
+            </Link>
+          )}
+
           <Link
             to="/cart"
-            className="relative rounded-full p-2 text-ink transition hover:bg-cream-dark"
+            className="relative hidden rounded-full p-2 text-ink transition hover:bg-cream-dark md:inline-flex"
             aria-label="Keranjang"
           >
             <ShoppingCart className="h-5 w-5" />
@@ -64,7 +75,7 @@ export function Navbar() {
           </Link>
 
           {user ? (
-            <div className="flex items-center gap-1">
+            <div className="hidden items-center gap-1 md:flex">
               <span className="hidden max-w-[8rem] truncate text-sm font-medium text-ink lg:block">
                 {user.name}
               </span>
@@ -79,7 +90,7 @@ export function Navbar() {
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 md:flex">
               <Link
                 to="/login"
                 className="rounded-full border border-navy px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-white"
@@ -97,33 +108,64 @@ export function Navbar() {
         </div>
       </Container>
 
-      <nav className="border-t border-cream-darker">
+      <nav className="hidden border-t border-cream-darker md:block">
         <Container className="flex items-center gap-6 overflow-x-auto py-2 text-sm">
-          <Link to="/" className="shrink-0 font-semibold text-navy">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              `shrink-0 transition ${isActive ? 'font-semibold text-navy' : 'text-ink-muted hover:text-navy'}`
+            }
+          >
             Beranda
-          </Link>
-          <Link to="/products" className="shrink-0 text-ink-muted transition hover:text-navy">
+          </NavLink>
+          <NavLink
+            to="/products"
+            className={({ isActive }) =>
+              `shrink-0 transition ${isActive ? 'font-semibold text-navy' : 'text-ink-muted hover:text-navy'}`
+            }
+          >
             Katalog
-          </Link>
+          </NavLink>
           {user && (
-            <Link to="/orders" className="shrink-0 text-ink-muted transition hover:text-navy">
+            <NavLink
+              to="/orders"
+              className={({ isActive }) =>
+                `shrink-0 transition ${isActive ? 'font-semibold text-navy' : 'text-ink-muted hover:text-navy'}`
+              }
+            >
               Pesanan
-            </Link>
+            </NavLink>
           )}
           {user && (
-            <Link to="/library" className="shrink-0 text-ink-muted transition hover:text-navy">
+            <NavLink
+              to="/library"
+              className={({ isActive }) =>
+                `shrink-0 transition ${isActive ? 'font-semibold text-navy' : 'text-ink-muted hover:text-navy'}`
+              }
+            >
               Pustaka
-            </Link>
+            </NavLink>
           )}
           {user && (
-            <Link to="/account" className="shrink-0 text-ink-muted transition hover:text-navy">
+            <NavLink
+              to="/account"
+              className={({ isActive }) =>
+                `shrink-0 transition ${isActive ? 'font-semibold text-navy' : 'text-ink-muted hover:text-navy'}`
+              }
+            >
               Akun
-            </Link>
+            </NavLink>
           )}
           {user?.role === 'admin' && (
-            <Link to="/admin" className="shrink-0 text-ink-muted transition hover:text-navy">
+            <NavLink
+              to="/admin"
+              className={({ isActive }) =>
+                `shrink-0 transition ${isActive ? 'font-semibold text-navy' : 'text-ink-muted hover:text-navy'}`
+              }
+            >
               Admin
-            </Link>
+            </NavLink>
           )}
         </Container>
       </nav>
