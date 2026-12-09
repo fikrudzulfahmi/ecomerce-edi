@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\ChatController as AdminChatController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FileController;
+use App\Http\Controllers\Admin\ImageController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\SettingController;
@@ -153,6 +154,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/dashboard', DashboardController::class);
 
         Route::post('/files', [FileController::class, 'store']);
+        Route::post('/images', [ImageController::class, 'store']);
 
         Route::get('/categories', [AdminCategoryController::class, 'index']);
         Route::post('/categories', [AdminCategoryController::class, 'store']);

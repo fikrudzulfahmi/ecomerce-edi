@@ -80,6 +80,22 @@ export async function uploadFile(file: File): Promise<string> {
   return data.path
 }
 
+export interface UploadedImage {
+  url: string
+  path: string
+  size: number
+  mime: string
+  width: number
+  height: number
+}
+
+export async function uploadProductImage(file: File): Promise<UploadedImage> {
+  const form = new FormData()
+  form.append('image', file)
+  const { data } = await api.post<UploadedImage>('/admin/images', form)
+  return data
+}
+
 export interface CategoryInput {
   name: string
   parent_id?: number | null

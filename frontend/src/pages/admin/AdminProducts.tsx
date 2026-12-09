@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { ImageOff, Pencil, Plus, Trash2 } from 'lucide-react'
 import {
   createProduct,
   deleteProduct,
@@ -12,6 +12,8 @@ import {
 } from '../../api/admin'
 import { useCategories } from '../../api/hooks'
 import { formatRupiah } from '../../lib/format'
+import { extractErrorMessage } from '../../lib/errors'
+import { ProductImageUploader } from '../../components/admin/ProductImageUploader'
 import { Button } from '../../components/ui/Button'
 import { Skeleton } from '../../components/ui/Skeleton'
 import type { Category, Product, ProductType } from '../../lib/types'
@@ -40,6 +42,7 @@ export function AdminProducts() {
 
       {editing && (
         <ProductForm
+          key={editing === 'new' ? 'new' : editing.id}
           product={editing === 'new' ? null : editing}
           categories={categories ?? []}
           products={data?.data ?? []}
@@ -70,7 +73,20 @@ export function AdminProducts() {
             <tbody className="divide-y divide-cream-darker">
               {data?.data.map((p) => (
                 <tr key={p.id} className="hover:bg-cream-dark/30">
-                  <td className="px-4 py-3 font-medium text-navy">{p.name}</td>
+                  <td className="px-4 py-3 font-medium text-navy">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded border border-cream-darker bg-cream-dark">
+                        {p.images[0] ? (
+                          <img src={p.images[0]} alt={p.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-ink-muted">
+                            <ImageOff className="h-4 w-4" />
+                          </div>
+                        )}
+                      </div>
+                      <span>{p.name}</span>
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-ink-muted">{p.category?.name ?? '—'}</td>
                   <td className="px-4 py-3 uppercase text-ink-muted">{p.type}</td>
                   <td className="px-4 py-3">{formatRupiah(p.price)}</td>
@@ -145,7 +161,7 @@ function ProductForm({
   const [weight, setWeight] = useState(product ? String(product.weight_gram) : '0')
   const [status, setStatus] = useState<'active' | 'inactive'>(product?.status === 'inactive' ? 'inactive' : 'active')
   const [description, setDescription] = useState(product?.description ?? '')
-  const [images, setImages] = useState(product?.images.join(', ') ?? '')
+  const [images, setImages] = useState<string[]>(product?.images ?? [])
   const [author, setAuthor] = useState(product?.book_detail?.author ?? '')
   const [isbn, setIsbn] = useState(product?.book_detail?.isbn ?? '')
   const [publisher, setPublisher] = useState(product?.book_detail?.publisher ?? '')
@@ -155,6 +171,7 @@ function ProductForm({
     product?.bundle_physical_id ? String(product.bundle_physical_id) : '',
   )
   const [uploading, setUploading] = useState(false)
+  const [uploadingImages, setUploadingImages] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const physicalProducts = products.filter((p) => p.type === 'book' || p.type === 'other')
@@ -187,7 +204,7 @@ function ProductForm({
         weight_gram: Number(weight) || 0,
         status,
         description: description || undefined,
-        images: images.split(',').map((s) => s.trim()).filter(Boolean),
+        images,
       }
       if (type === 'ebook' || type === 'bundle') {
         input.digital_file = digitalFile || undefined
@@ -201,7 +218,7 @@ function ProductForm({
       return product ? updateProduct(product.id, input) : createProduct(input)
     },
     onSuccess: onSaved,
-    onError: (e) => setError((e as Error).message || 'Gagal menyimpan.'),
+    onError: (e) => setError(extractErrorMessage(e)),
   })
 
   const field = 'mt-1 w-full rounded-md border border-cream-darker px-3 py-2 text-sm focus:border-navy focus:outline-none'
@@ -268,8 +285,12 @@ function ProductForm({
           </select>
         </div>
         <div className="sm:col-span-2">
-          <label className={label}>Gambar (URL, pisahkan koma)</label>
-          <input className={field} value={images} onChange={(e) => setImages(e.target.value)} />
+          <label className={label}>Gambar Produk</label>
+          <ProductImageUploader
+            images={images}
+            onChange={setImages}
+            onUploadingChange={setUploadingImages}
+          />
         </div>
         <div className="sm:col-span-2">
           <label className={label}>Deskripsi</label>
@@ -326,7 +347,11 @@ function ProductForm({
       </div>
 
       <div className="mt-5 flex gap-2">
-        <Button onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!name || !price}>
+        <Button
+          onClick={() => mutation.mutate()}
+          loading={mutation.isPending}
+          disabled={!name || !price || uploading || uploadingImages}
+        >
           Simpan
         </Button>
         <Button variant="ghost" onClick={onClose}>
