@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Loader2, Maximize2, Minimize2, Move, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { renderFramedSquareImage } from '../../lib/image-compress'
+import { renderFramedImage } from '../../lib/image-compress'
 
 interface ImagePositionModalProps {
   file: File
+  aspectRatio?: number
   title?: string
   confirmLabel?: string
   allowSkip?: boolean
@@ -15,6 +16,7 @@ interface ImagePositionModalProps {
 
 export function ImagePositionModal({
   file,
+  aspectRatio = 1,
   title = 'Atur Posisi Gambar (1:1)',
   confirmLabel = 'Terapkan & Upload',
   allowSkip = false,
@@ -33,7 +35,10 @@ export function ImagePositionModal({
   } | null>(null)
 
   const previewUrl = useMemo(() => URL.createObjectURL(file), [file])
-  const [frameSize, setFrameSize] = useState<number>(300)
+  const [frameSize, setFrameSize] = useState<{ w: number; h: number }>({
+    w: aspectRatio === 1 ? 300 : 360,
+    h: aspectRatio === 1 ? 300 : Math.round(360 / aspectRatio),
+  })
   const [imgSize, setImgSize] = useState<{ w: number; h: number } | null>(null)
   const [zoom, setZoom] = useState<number>(1)
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -53,7 +58,8 @@ export function ImagePositionModal({
 
     const updateSize = () => {
       const w = el.clientWidth
-      if (w > 0) setFrameSize(w)
+      const h = el.clientHeight
+      if (w > 0 && h > 0) setFrameSize({ w, h })
     }
     updateSize()
 
@@ -64,8 +70,8 @@ export function ImagePositionModal({
     }
   }, [])
 
-  const coverScale = imgSize ? Math.max(frameSize / imgSize.w, frameSize / imgSize.h) : 1
-  const containScale = imgSize ? Math.min(frameSize / imgSize.w, frameSize / imgSize.h) : 1
+  const coverScale = imgSize ? Math.max(frameSize.w / imgSize.w, frameSize.h / imgSize.h) : 1
+  const containScale = imgSize ? Math.min(frameSize.w / imgSize.w, frameSize.h / imgSize.h) : 1
   const fitZoom = coverScale > 0 ? containScale / coverScale : 1
   const minZoom = Math.min(0.8, fitZoom)
   const maxZoom = 3
@@ -75,14 +81,14 @@ export function ImagePositionModal({
       if (!imgSize) return { x: 0, y: 0 }
       const drawnW = imgSize.w * coverScale * targetZoom
       const drawnH = imgSize.h * coverScale * targetZoom
-      const maxX = Math.abs(drawnW - frameSize) / 2
-      const maxY = Math.abs(drawnH - frameSize) / 2
+      const maxX = Math.abs(drawnW - frameSize.w) / 2
+      const maxY = Math.abs(drawnH - frameSize.h) / 2
       return {
         x: Math.max(-maxX, Math.min(maxX, x)),
         y: Math.max(-maxY, Math.min(maxY, y)),
       }
     },
-    [coverScale, frameSize, imgSize],
+    [coverScale, frameSize.h, frameSize.w, imgSize],
   )
 
   const handleZoomChange = (nextZoom: number) => {
@@ -127,13 +133,16 @@ export function ImagePositionModal({
     setRendering(true)
     setLocalError(null)
     try {
-      const framedFile = await renderFramedSquareImage({
+      const framedFile = await renderFramedImage({
         file,
-        frameSize,
+        frameWidth: frameSize.w,
+        frameHeight: frameSize.h,
         coverScale,
         zoom,
         offsetX: offset.x,
         offsetY: offset.y,
+        maxOutputWidth: aspectRatio === 1 ? 1200 : 1600,
+        backgroundColor: aspectRatio === 1 ? '#ffffff' : '#1e3a8a',
       })
       await onConfirm(framedFile)
     } catch (err) {
@@ -143,8 +152,8 @@ export function ImagePositionModal({
     }
   }
 
-  const drawnW = imgSize ? imgSize.w * coverScale * zoom : frameSize
-  const drawnH = imgSize ? imgSize.h * coverScale * zoom : frameSize
+  const drawnW = imgSize ? imgSize.w * coverScale * zoom : frameSize.w
+  const drawnH = imgSize ? imgSize.h * coverScale * zoom : frameSize.h
   const isBusy = busy || rendering
 
   return (
@@ -179,7 +188,12 @@ export function ImagePositionModal({
               onPointerMove={handlePointerMove}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
-              className="relative h-[min(82vw,320px)] w-[min(82vw,320px)] touch-none select-none overflow-hidden rounded-xl border-2 border-navy/30 bg-white shadow-inner cursor-grab active:cursor-grabbing"
+              style={aspectRatio === 1 ? undefined : { aspectRatio: String(aspectRatio) }}
+              className={`relative touch-none select-none overflow-hidden rounded-xl border-2 border-navy/30 shadow-inner cursor-grab active:cursor-grabbing ${
+                aspectRatio === 1
+                  ? 'h-[min(82vw,320px)] w-[min(82vw,320px)] bg-white'
+                  : 'w-full max-w-[380px] bg-navy'
+              }`}
             >
               {previewUrl && (
                 <img
@@ -221,7 +235,9 @@ export function ImagePositionModal({
           </div>
 
           <p className="mt-2.5 text-center text-xs text-ink-muted">
-            Geser gambar dengan jari/mouse agar posisi pas di kartu produk (1:1).
+            {aspectRatio === 1
+              ? 'Geser gambar dengan jari/mouse agar posisi pas di kartu produk (1:1).'
+              : 'Geser gambar dengan jari/mouse agar posisi pas di banner beranda.'}
           </p>
 
           {/* Preset cepat */}

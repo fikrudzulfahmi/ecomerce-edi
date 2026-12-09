@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Bold, ImageOff, Italic, Pencil, Plus, Tag, Trash2, Underline } from 'lucide-react'
 import {
   createBanner,
   deleteBanner,
@@ -9,9 +9,22 @@ import {
   updateBanner,
   type BannerInput,
 } from '../../api/admin'
+import { extractErrorMessage } from '../../lib/errors'
 import type { Banner } from '../../lib/types'
-import { Button } from '../../components/ui/Button'
+import { BannerImageUploader } from '../../components/admin/BannerImageUploader'
+import { BannerSubtitle } from '../../components/home/BannerSubtitle'
+
+function stripBannerFormatting(text: string): string {
+  return text
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/__([^_\n]+)__/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/\s*\n+\s*/g, ' · ')
+    .trim()
+}
 import { Alert } from '../../components/ui/Alert'
+import { Button } from '../../components/ui/Button'
 import { Skeleton } from '../../components/ui/Skeleton'
 
 const field =
@@ -27,12 +40,36 @@ function BannerForm({
   onClose: () => void
   onSaved: () => void
 }) {
+  const subtitleRef = useRef<HTMLTextAreaElement>(null)
   const [title, setTitle] = useState(banner?.title ?? '')
   const [subtitle, setSubtitle] = useState(banner?.subtitle ?? '')
   const [image, setImage] = useState(banner?.image ?? '')
   const [link, setLink] = useState(banner?.link ?? '')
   const [sortOrder, setSortOrder] = useState(banner ? String(banner.sort_order) : '0')
+  const [uploadingImage, setUploadingImage] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const applyFormat = (prefix: string, suffix: string, fallbackText: string) => {
+    const el = subtitleRef.current
+    if (!el) {
+      setSubtitle((prev) => `${prev}${prefix}${fallbackText}${suffix}`)
+      return
+    }
+
+    const start = el.selectionStart ?? subtitle.length
+    const end = el.selectionEnd ?? subtitle.length
+    const selected = subtitle.slice(start, end)
+    const content = selected || fallbackText
+    const next = subtitle.slice(0, start) + prefix + content + suffix + subtitle.slice(end)
+    setSubtitle(next)
+
+    const cursorStart = start + prefix.length
+    const cursorEnd = cursorStart + content.length
+    window.requestAnimationFrame(() => {
+      el.focus()
+      el.setSelectionRange(cursorStart, cursorEnd)
+    })
+  }
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -46,7 +83,7 @@ function BannerForm({
       return banner ? updateBanner(banner.id, input) : createBanner(input)
     },
     onSuccess: onSaved,
-    onError: (e) => setError((e as Error).message || 'Gagal menyimpan.'),
+    onError: (e) => setError(extractErrorMessage(e)),
   })
 
   return (
@@ -57,33 +94,147 @@ function BannerForm({
           <Alert variant="error">{error}</Alert>
         </div>
       )}
+
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className={label}>Judul</label>
-          <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Promo Akhir Tahun" />
+          <input
+            className={field}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Promo Akhir Tahun"
+          />
         </div>
+
         <div className="sm:col-span-2">
-          <label className={label}>Subjudul</label>
-          <input className={field} value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Diskon hingga 50%" />
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <label className="text-sm font-medium text-ink">Subjudul</label>
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => applyFormat('**', '**', 'teks tebal')}
+                title="Tebal (**teks**)"
+                className="inline-flex items-center gap-1 rounded border border-cream-darker bg-cream/40 px-2 py-1 text-xs font-semibold text-ink hover:bg-cream-dark"
+              >
+                <Bold className="h-3.5 w-3.5" />
+                Tebal
+              </button>
+              <button
+                type="button"
+                onClick={() => applyFormat('*', '*', 'teks miring')}
+                title="Miring (*teks*)"
+                className="inline-flex items-center gap-1 rounded border border-cream-darker bg-cream/40 px-2 py-1 text-xs font-medium text-ink hover:bg-cream-dark"
+              >
+                <Italic className="h-3.5 w-3.5" />
+                Miring
+              </button>
+              <button
+                type="button"
+                onClick={() => applyFormat('__', '__', 'garis bawah')}
+                title="Garis Bawah (__teks__)"
+                className="inline-flex items-center gap-1 rounded border border-cream-darker bg-cream/40 px-2 py-1 text-xs font-medium text-ink hover:bg-cream-dark"
+              >
+                <Underline className="h-3.5 w-3.5" />
+                Garis Bawah
+              </button>
+              <button
+                type="button"
+                onClick={() => applyFormat('`', '`', 'KODEPROMO')}
+                title="Jadikan badge kode promo yang bisa langsung di-copy (`KODE`)"
+                className="inline-flex items-center gap-1 rounded border border-orange/40 bg-orange/10 px-2 py-1 text-xs font-semibold text-orange-dark hover:bg-orange/20"
+              >
+                <Tag className="h-3.5 w-3.5" />
+                Badge Salin
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            ref={subtitleRef}
+            rows={3}
+            className={field}
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value)}
+            placeholder={'Diskon hingga **50%**!\nGunakan kode `PROMO50` saat checkout.'}
+          />
+          <p className="mt-1 text-xs text-ink-muted">
+            Blok teks lalu klik tombol di atas (atau pakai <code className="rounded bg-cream-dark px-1">`KODE`</code> untuk badge promo yang bisa langsung di-copy pengunjung).
+          </p>
         </div>
+
         <div className="sm:col-span-2">
-          <label className={label}>Gambar (URL, opsional)</label>
-          <input className={field} value={image} onChange={(e) => setImage(e.target.value)} placeholder="https://..." />
+          <label className={label}>Gambar Banner</label>
+          <BannerImageUploader
+            image={image}
+            onChange={setImage}
+            onUploadingChange={setUploadingImage}
+          />
         </div>
+
         <div>
           <label className={label}>Link tujuan (opsional)</label>
-          <input className={field} value={link} onChange={(e) => setLink(e.target.value)} placeholder="/products?category=buku" />
+          <input
+            className={field}
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="/products?category=buku"
+          />
         </div>
         <div>
           <label className={label}>Urutan</label>
-          <input className={field} type="number" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
+          <input
+            className={field}
+            type="number"
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value)}
+          />
         </div>
       </div>
+
+      {(title || subtitle || image) && (
+        <div className="mt-5">
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Pratinjau Banner
+          </p>
+          <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-navy via-navy to-navy-light px-6 py-8 text-white shadow-card">
+            {image && (
+              <img
+                src={image}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover opacity-40"
+              />
+            )}
+            <div className="relative">
+              {title && <h4 className="text-xl font-bold leading-tight text-white md:text-2xl">{title}</h4>}
+              {subtitle && (
+                <BannerSubtitle
+                  text={subtitle}
+                  className="mt-2 max-w-lg text-sm leading-relaxed text-white/90"
+                />
+              )}
+              {link && (
+                <span className="mt-4 inline-block rounded-full bg-orange px-5 py-2 text-xs font-semibold text-white">
+                  Lihat Promo
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="mt-5 flex justify-end gap-2">
-        <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-ink-muted hover:bg-cream-dark">
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg px-4 py-2 text-sm text-ink-muted hover:bg-cream-dark"
+        >
           Batal
         </button>
-        <Button onClick={() => mutation.mutate()} loading={mutation.isPending}>
+        <Button
+          onClick={() => mutation.mutate()}
+          loading={mutation.isPending}
+          disabled={uploadingImage}
+        >
           Simpan
         </Button>
       </div>
@@ -120,6 +271,7 @@ export function AdminBanners() {
       {editing && (
         <div className="mt-6">
           <BannerForm
+            key={editing === 'new' ? 'new' : editing.id}
             banner={editing === 'new' ? null : editing}
             onClose={() => setEditing(null)}
             onSaved={() => {
@@ -147,8 +299,23 @@ export function AdminBanners() {
             <tbody className="divide-y divide-cream-darker">
               {banners.map((b) => (
                 <tr key={b.id}>
-                  <td className="px-4 py-3 font-medium">{b.title || '—'}</td>
-                  <td className="px-4 py-3 text-ink-muted">{b.subtitle || '—'}</td>
+                  <td className="px-4 py-3 font-medium">
+                    <div className="flex items-center gap-3">
+                      <div className="h-9 w-16 shrink-0 overflow-hidden rounded border border-cream-darker bg-cream-dark">
+                        {b.image ? (
+                          <img src={b.image} alt={b.title || 'Banner'} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-ink-muted">
+                            <ImageOff className="h-4 w-4" />
+                          </div>
+                        )}
+                      </div>
+                      <span>{b.title || '—'}</span>
+                    </div>
+                  </td>
+                  <td className="max-w-xs truncate px-4 py-3 text-ink-muted">
+                    {b.subtitle ? stripBannerFormatting(b.subtitle) : '—'}
+                  </td>
                   <td className="px-4 py-3">{b.sort_order}</td>
                   <td className="px-4 py-3">
                     <button
@@ -162,10 +329,18 @@ export function AdminBanners() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
-                      <button onClick={() => setEditing(b)} className="rounded-md p-2 text-ink-muted hover:bg-cream-dark">
+                      <button
+                        onClick={() => setEditing(b)}
+                        className="rounded-md p-2 text-ink-muted hover:bg-cream-dark"
+                        title="Edit"
+                      >
                         <Pencil className="h-4 w-4" />
                       </button>
-                      <button onClick={() => del.mutate(b.id)} className="rounded-md p-2 text-red-600 hover:bg-red-50">
+                      <button
+                        onClick={() => del.mutate(b.id)}
+                        className="rounded-md p-2 text-red-600 hover:bg-red-50"
+                        title="Hapus"
+                      >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>

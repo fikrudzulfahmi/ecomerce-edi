@@ -19,7 +19,7 @@ class BannerController
     {
         $data = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
-            'subtitle' => ['nullable', 'string', 'max:255'],
+            'subtitle' => ['nullable', 'string', 'max:2000'],
             'image' => ['nullable', 'string', 'max:500'],
             'link' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
@@ -35,7 +35,7 @@ class BannerController
     {
         $data = $request->validate([
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'subtitle' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'subtitle' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'image' => ['sometimes', 'nullable', 'string', 'max:500'],
             'link' => ['sometimes', 'nullable', 'string', 'max:500'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],

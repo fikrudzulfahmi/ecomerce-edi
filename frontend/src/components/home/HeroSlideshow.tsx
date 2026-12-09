@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { fetchBanners } from '../../api/banners'
 import type { Banner } from '../../lib/types'
+import { BannerSubtitle } from './BannerSubtitle'
 
 function HeroArt() {
   return (
@@ -85,16 +86,17 @@ function FallbackBanner() {
 export function HeroSlideshow() {
   const [banners, setBanners] = useState<Banner[]>([])
   const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
     fetchBanners().then(setBanners).catch(() => {})
   }, [])
 
   useEffect(() => {
-    if (banners.length <= 1) return
+    if (banners.length <= 1 || paused) return
     const t = setInterval(() => setIndex((i) => (i + 1) % banners.length), 5000)
     return () => clearInterval(t)
-  }, [banners.length])
+  }, [banners.length, paused])
 
   if (banners.length === 0) {
     return <FallbackBanner />
@@ -103,7 +105,11 @@ export function HeroSlideshow() {
   const banner = banners[index]
 
   return (
-    <section className="relative mt-2 overflow-hidden rounded-2xl bg-gradient-to-br from-navy via-navy to-navy-light text-white shadow-glow">
+    <section
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      className="relative mt-2 overflow-hidden rounded-2xl bg-gradient-to-br from-navy via-navy to-navy-light text-white shadow-glow"
+    >
       {banner.image ? (
         <img
           src={banner.image}
@@ -118,7 +124,10 @@ export function HeroSlideshow() {
           <h1 className="text-3xl font-bold leading-tight text-white md:text-5xl">{banner.title}</h1>
         )}
         {banner.subtitle && (
-          <p className="mt-3 max-w-lg text-sm text-white/85 md:text-base">{banner.subtitle}</p>
+          <BannerSubtitle
+            text={banner.subtitle}
+            className="mt-3 max-w-lg text-sm leading-relaxed text-white/90 md:text-base"
+          />
         )}
         {banner.link && (
           <Link

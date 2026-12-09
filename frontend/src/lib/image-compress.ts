@@ -313,6 +313,76 @@ export async function compressImage(file: File): Promise<CompressedImageResult> 
   }
 }
 
+export interface FramedImageParams {
+  file: File
+  frameWidth: number
+  frameHeight: number
+  coverScale: number
+  zoom: number
+  offsetX: number
+  offsetY: number
+  maxOutputWidth?: number
+  backgroundColor?: string
+}
+
+export async function renderFramedImage({
+  file,
+  frameWidth,
+  frameHeight,
+  coverScale,
+  zoom,
+  offsetX,
+  offsetY,
+  maxOutputWidth = 1600,
+  backgroundColor = '#ffffff',
+}: FramedImageParams): Promise<File> {
+  const decoded = await decodeImage(file)
+  const { source, width: origWidth, height: origHeight, cleanup } = decoded
+
+  try {
+    const safeW = Math.max(1, frameWidth)
+    const safeH = Math.max(1, frameHeight)
+    const safeScale = Math.max(0.0001, coverScale * zoom)
+    const targetMinWidth = safeW === safeH ? 800 : 1200
+    const outputWidth = Math.min(maxOutputWidth, Math.max(targetMinWidth, Math.round(safeW / safeScale)))
+    const outputHeight = Math.max(1, Math.round(outputWidth * (safeH / safeW)))
+    const ratio = outputWidth / safeW
+
+    const canvas = document.createElement('canvas')
+    canvas.width = outputWidth
+    canvas.height = outputHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      throw new Error('Browser tidak mendukung pemrosesan kanvas gambar.')
+    }
+
+    try {
+      ctx.fillStyle = backgroundColor
+      ctx.fillRect(0, 0, outputWidth, outputHeight)
+
+      const drawW = origWidth * coverScale * zoom * ratio
+      const drawH = origHeight * coverScale * zoom * ratio
+      const drawX = (outputWidth - drawW) / 2 + offsetX * ratio
+      const drawY = (outputHeight - drawH) / 2 + offsetY * ratio
+
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(source, drawX, drawY, drawW, drawH)
+
+      const blob = await canvasToBlob(canvas, 'image/png', 1)
+      return new File([blob], replaceExtension(file.name, 'png'), {
+        type: 'image/png',
+        lastModified: Date.now(),
+      })
+    } finally {
+      canvas.width = 0
+      canvas.height = 0
+    }
+  } finally {
+    cleanup()
+  }
+}
+
 export interface FramedSquareParams {
   file: File
   frameSize: number
@@ -332,46 +402,15 @@ export async function renderFramedSquareImage({
   offsetY,
   backgroundColor = '#ffffff',
 }: FramedSquareParams): Promise<File> {
-  const decoded = await decodeImage(file)
-  const { source, width: origWidth, height: origHeight, cleanup } = decoded
-
-  try {
-    const safeFrame = Math.max(1, frameSize)
-    const safeScale = Math.max(0.0001, coverScale * zoom)
-    const outputSize = Math.min(1200, Math.max(800, Math.round(safeFrame / safeScale)))
-    const ratio = outputSize / safeFrame
-
-    const canvas = document.createElement('canvas')
-    canvas.width = outputSize
-    canvas.height = outputSize
-    const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      throw new Error('Browser tidak mendukung pemrosesan kanvas gambar.')
-    }
-
-    try {
-      ctx.fillStyle = backgroundColor
-      ctx.fillRect(0, 0, outputSize, outputSize)
-
-      const drawW = origWidth * coverScale * zoom * ratio
-      const drawH = origHeight * coverScale * zoom * ratio
-      const drawX = (outputSize - drawW) / 2 + offsetX * ratio
-      const drawY = (outputSize - drawH) / 2 + offsetY * ratio
-
-      ctx.imageSmoothingEnabled = true
-      ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(source, drawX, drawY, drawW, drawH)
-
-      const blob = await canvasToBlob(canvas, 'image/png', 1)
-      return new File([blob], replaceExtension(file.name, 'png'), {
-        type: 'image/png',
-        lastModified: Date.now(),
-      })
-    } finally {
-      canvas.width = 0
-      canvas.height = 0
-    }
-  } finally {
-    cleanup()
-  }
+  return renderFramedImage({
+    file,
+    frameWidth: frameSize,
+    frameHeight: frameSize,
+    coverScale,
+    zoom,
+    offsetX,
+    offsetY,
+    maxOutputWidth: 1200,
+    backgroundColor,
+  })
 }
