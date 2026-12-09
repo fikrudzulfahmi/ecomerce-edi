@@ -168,11 +168,39 @@ export async function fetchSettings(): Promise<AdminSettings> {
   return data.data
 }
 
-export type AdminSettingsUpdate = Omit<AdminSettings, 'available_couriers'>
+export type AdminSettingsUpdate = Omit<
+  AdminSettings,
+  | 'available_couriers'
+  | 'telegram_has_token'
+  | 'telegram_token_masked'
+  | 'telegram_webhook_url'
+  | 'telegram_webhook_configured'
+> & {
+  telegram_bot_token?: string
+  telegram_clear_token?: boolean
+}
 
 export async function updateSettings(settings: AdminSettingsUpdate): Promise<AdminSettings> {
   const { data } = await api.put<{ data: AdminSettings }>('/admin/settings', settings)
   return data.data
+}
+
+export async function testTelegramBot(): Promise<{ message: string; bot_username?: string | null }> {
+  const { data } = await api.post<{ message: string; bot_username?: string | null }>('/admin/telegram/test')
+  return data
+}
+
+export async function setupTelegramWebhook(): Promise<{
+  message: string
+  webhook_url: string
+  bot_username?: string | null
+}> {
+  const { data } = await api.post<{
+    message: string
+    webhook_url: string
+    bot_username?: string | null
+  }>('/admin/telegram/webhook')
+  return data
 }
 
 export async function fetchAdminBanners(): Promise<Banner[]> {

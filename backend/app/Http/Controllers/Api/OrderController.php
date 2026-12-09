@@ -74,7 +74,7 @@ class OrderController
             ->firstOrFail();
 
         $allowed = $order->payment_method === PaymentMethod::Cod
-            ? [OrderStatus::CodPending, OrderStatus::Shipped]
+            ? [OrderStatus::CodPending, OrderStatus::Processing, OrderStatus::Shipped]
             : [OrderStatus::Shipped];
 
         if (! in_array($order->status, $allowed, true)) {

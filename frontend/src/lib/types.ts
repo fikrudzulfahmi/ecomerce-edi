@@ -256,6 +256,12 @@ export interface AdminSettings {
   store_refund_days: number
   enabled_couriers: string[]
   available_couriers: CourierOption[]
+  telegram_enabled: boolean
+  telegram_has_token: boolean
+  telegram_token_masked: string
+  telegram_admin_chat_ids: string
+  telegram_webhook_url: string
+  telegram_webhook_configured: boolean
 }
 
 export interface Banner {

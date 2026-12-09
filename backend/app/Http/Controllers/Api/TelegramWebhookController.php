@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Services\Order\OrderService;
 use App\Services\Telegram\OrderNotifier;
 use App\Services\Telegram\TelegramBotService;
+use App\Services\Telegram\TelegramConfig;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -47,7 +48,7 @@ class TelegramWebhookController
 
     private function authorized(Request $request): bool
     {
-        $secret = (string) config('telegram.webhook_secret', '');
+        $secret = TelegramConfig::webhookSecret();
 
         // Secret wajib: tanpa ini siapa pun bisa memicu aksi admin.
         if ($secret === '') {
@@ -115,10 +116,23 @@ class TelegramWebhookController
 
         $awb = (string) ($result['awb'] ?? '');
 
-        $this->bot->answerCallbackQuery($callbackId, 'Resi terbit: '.$awb);
+        $this->bot->answerCallbackQuery($callbackId, 'Resi terbit: '.$awb.' — Pesanan diproses');
 
-        $this->bot->editMessageReplyMarkup($chatId, $messageId, ['inline_keyboard' => []]);
-        $this->bot->sendMessage($chatId, '✅ <b>'.$this->bot->escape($code)."</b>\nResi: <code>".$this->bot->escape($awb).'</code>');
+        $fresh = $order->fresh(['items', 'shipment']) ?? $order;
+        $updated = $this->bot->editMessageText(
+            $chatId,
+            $messageId,
+            $this->notifier->processedSummary($fresh, $awb),
+            [
+                'inline_keyboard' => [[
+                    ['text' => '🔍 Lihat Detail', 'url' => $this->notifier->orderDetailUrl($fresh)],
+                ]],
+            ],
+        );
+
+        if (! $updated) {
+            $this->bot->editMessageReplyMarkup($chatId, $messageId, ['inline_keyboard' => []]);
+        }
     }
 
     private function sendHelp(string $chatId): void
@@ -132,7 +146,7 @@ class TelegramWebhookController
     private function sendPendingOrders(string $chatId): void
     {
         $orders = Order::query()
-            ->whereIn('status', [OrderStatus::Paid, OrderStatus::Processing, OrderStatus::CodPending])
+            ->whereIn('status', [OrderStatus::Paid, OrderStatus::CodPending])
             ->whereHas('shipment', fn ($q) => $q->whereNull('awb'))
             ->with(['items', 'shipment'])
             ->latest()
@@ -146,12 +160,16 @@ class TelegramWebhookController
         }
 
         foreach ($orders as $order) {
-            $this->bot->sendMessage($chatId, $this->notifier->summary($order, '📋 Belum diproses'), [
-                'inline_keyboard' => [[
-                    ['text' => '📦 Buat Resi', 'callback_data' => 'ship:'.$order->code],
-                    ['text' => '🔍 Lihat', 'url' => config('app.frontend_url', '').'/admin/orders/'.$order->code],
-                ]],
-            ]);
+            $this->bot->sendMessage(
+                $chatId,
+                $this->notifier->summary($order, '📋 Belum diproses', '⏳ <b>Belum diproses</b>'),
+                [
+                    'inline_keyboard' => [[
+                        ['text' => '📦 Cetak Resi', 'callback_data' => 'ship:'.$order->code],
+                        ['text' => '🔍 Lihat Detail', 'url' => $this->notifier->orderDetailUrl($order)],
+                    ]],
+                ],
+            );
         }
     }
 }

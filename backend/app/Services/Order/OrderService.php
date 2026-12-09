@@ -60,7 +60,7 @@ class OrderService
             throw new BusinessException('Produk digital hanya bisa dibayar online.');
         }
 
-        return DB::transaction(function () use ($user, $address, $method, $shipping, $items, $hasPhysical, $voucher, $discount, $gateway, $channel): Order {
+        $order = DB::transaction(function () use ($user, $address, $method, $shipping, $items, $hasPhysical, $voucher, $discount, $gateway, $channel): Order {
             $subtotal = 0;
             $orderItems = [];
             $stockItems = [];
@@ -147,6 +147,16 @@ class OrderService
 
             return $order->load('items.product', 'payment', 'shipment');
         });
+
+        if ($method === PaymentMethod::Cod) {
+            try {
+                $this->notifier->newOrderPaid($order);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $order;
     }
 
     /**
@@ -229,7 +239,11 @@ class OrderService
 
         $this->sendInvoice($order);
 
-        $this->notifier->newOrderPaid($order);
+        try {
+            $this->notifier->newOrderPaid($order);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**
@@ -261,7 +275,7 @@ class OrderService
             'status' => 'pickup_pending',
         ]);
 
-        if ($order->payment_method?->value !== 'cod' && $order->status === OrderStatus::Paid) {
+        if (in_array($order->status, [OrderStatus::Paid, OrderStatus::CodPending], true)) {
             $order->update(['status' => OrderStatus::Processing]);
         }
 

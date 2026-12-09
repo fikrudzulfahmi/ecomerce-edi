@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Services\Telegram\TelegramConfig;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 
@@ -24,16 +25,16 @@ class TelegramWebhookCommand extends Command
 
     public function handle(): int
     {
-        $token = (string) config('telegram.bot_token', '');
+        $token = TelegramConfig::botToken();
 
         if ($token === '') {
-            $this->error('TELEGRAM_BOT_TOKEN belum diisi.');
+            $this->error('Token bot Telegram belum diisi (di Admin Pengaturan maupun .env).');
 
             return self::FAILURE;
         }
 
         if ($this->option('info')) {
-            return $this->showInfo();
+            return $this->showInfo($token);
         }
 
         if ($this->option('delete')) {
@@ -45,8 +46,8 @@ class TelegramWebhookCommand extends Command
 
     private function set(string $token): int
     {
-        $url = rtrim((string) config('app.url'), '/').'/'.ltrim((string) config('telegram.webhook_path'), '/');
-        $secret = (string) config('telegram.webhook_secret', '');
+        $url = TelegramConfig::webhookUrl();
+        $secret = TelegramConfig::ensureWebhookSecret();
 
         $response = Http::post("https://api.telegram.org/bot{$token}/setWebhook", [
             'url' => $url,
@@ -67,9 +68,8 @@ class TelegramWebhookCommand extends Command
         return self::SUCCESS;
     }
 
-    private function showInfo(): int
+    private function showInfo(string $token): int
     {
-        $token = (string) config('telegram.bot_token', '');
         $response = Http::get("https://api.telegram.org/bot{$token}/getWebhookInfo");
         $this->line(json_encode($response->json(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
