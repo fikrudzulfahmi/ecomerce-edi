@@ -57,7 +57,7 @@ export function AdminProducts() {
       {isLoading ? (
         <Skeleton className="mt-4 h-64" />
       ) : (
-        <div className="mt-4 overflow-hidden rounded-lg border border-cream-darker bg-white">
+        <div className="mt-4 overflow-x-auto rounded-lg border border-cream-darker bg-white">
           <table className="w-full text-sm">
             <thead className="bg-cream-dark/60 text-left text-ink-muted">
               <tr>
