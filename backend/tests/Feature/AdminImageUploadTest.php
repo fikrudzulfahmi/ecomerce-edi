@@ -145,4 +145,20 @@ class AdminImageUploadTest extends TestCase
         $this->get('/storage/products/'.$filename)
             ->assertOk();
     }
+
+    public function test_admin_can_fetch_uploaded_image_via_admin_endpoint(): void
+    {
+        Storage::fake('public');
+        Sanctum::actingAs($this->admin());
+
+        $file = UploadedFile::fake()->image('sample.png', 500, 500);
+        $upload = $this->postJson('/api/v1/admin/images', ['image' => $file])->assertCreated();
+        $filename = basename((string) $upload->json('path'));
+
+        $this->get('/api/v1/admin/images/'.$filename)->assertOk();
+        $this->get('/api/v1/admin/images/missing-file.webp')->assertNotFound();
+
+        Sanctum::actingAs($this->customer());
+        $this->getJson('/api/v1/admin/images/'.$filename)->assertForbidden();
+    }
 }

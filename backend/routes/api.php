@@ -155,6 +155,8 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('/files', [FileController::class, 'store']);
         Route::post('/images', [ImageController::class, 'store']);
+        Route::get('/images/{filename}', [ImageController::class, 'show'])
+            ->where('filename', '[A-Za-z0-9._-]+');
 
         Route::get('/categories', [AdminCategoryController::class, 'index']);
         Route::post('/categories', [AdminCategoryController::class, 'store']);

@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ImageController
 {
@@ -43,5 +44,21 @@ class ImageController
             'width' => $compressed['width'],
             'height' => $compressed['height'],
         ], 201);
+    }
+
+    public function show(string $filename): BinaryFileResponse
+    {
+        if ($filename === '' || basename($filename) !== $filename) {
+            abort(404);
+        }
+
+        $relativePath = 'products/'.$filename;
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($relativePath)) {
+            abort(404);
+        }
+
+        return response()->file($disk->path($relativePath));
     }
 }

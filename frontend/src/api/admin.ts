@@ -96,6 +96,13 @@ export async function uploadProductImage(file: File): Promise<UploadedImage> {
   return data
 }
 
+export async function fetchAdminProductImageBlob(filename: string): Promise<Blob> {
+  const { data } = await api.get<Blob>(`/admin/images/${encodeURIComponent(filename)}`, {
+    responseType: 'blob',
+  })
+  return data
+}
+
 export interface CategoryInput {
   name: string
   parent_id?: number | null
